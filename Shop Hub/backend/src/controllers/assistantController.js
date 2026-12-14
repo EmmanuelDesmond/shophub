@@ -194,7 +194,7 @@ const generateProfessionalReply = ({
         };
     }
 
-    // 2. Order tracking & order status (with live MongoDB lookup!)
+    // 2. Order tracking & order status (with live database lookup!)
     if (/\b(orders?|track(?:ing)?|packages?|dispatch(?:ed)?|shipments?|ord-|my orders|where is my)\b/.test(q) && !/\b(cancel|return|refund)\b/.test(q)) {
         const ordCodeMatch = q.match(/ord-[a-z0-9]+/i);
         if (user && userOrders.length > 0) {

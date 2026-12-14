@@ -1,11 +1,11 @@
 const express = require('express');
-const mongoose = require('mongoose');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const path = require('path');
 const fs = require('fs');
 require('dotenv').config();
+const { checkDatabase, closeDatabase, migrateDatabase } = require('./src/db/postgres');
 
 const app = express();
 
@@ -21,7 +21,7 @@ app.use(helmet({
             scriptSrc: ["'self'", "'unsafe-inline'", 'https://js.paystack.co'],
             styleSrc: ["'self'", 'https:', "'unsafe-inline'"],
             imgSrc: ["'self'", 'data:', 'blob:', 'https:', 'http://localhost:5000', 'https://res.cloudinary.com'],
-            connectSrc: ["'self'", 'http://localhost:5000', 'https://api.paystack.co', process.env.FRONTEND_URL].filter(Boolean),
+            connectSrc: ["'self'", 'http://localhost:5000', 'https://api.paystack.co', process.env.FRONTEND_URL, process.env.RENDER_EXTERNAL_URL].filter(Boolean),
             frameSrc: ["'self'", 'https://checkout.paystack.com', 'https://js.paystack.co'],
             fontSrc: ["'self'", 'https:', 'data:'],
             objectSrc: ["'none'"],
@@ -34,6 +34,7 @@ app.use(helmet({
 
 const allowedOrigins = [
     process.env.FRONTEND_URL,
+    process.env.RENDER_EXTERNAL_URL,
     ...(process.env.CORS_ORIGINS ? process.env.CORS_ORIGINS.split(',').map((s) => s.trim()) : []),
     'http://localhost:5173',
     'http://localhost:5174',
@@ -110,12 +111,21 @@ app.use('/api/settings', require('./src/routes/settings'));
 app.use('/api/assistant', require('./src/routes/assistant'));
 
 // Health check
-app.get('/api/health', (req, res) => {
-    res.json({
-        status: 'OK',
-        database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
-        timestamp: new Date().toISOString()
-    });
+app.get('/api/health', async (req, res) => {
+    try {
+        await checkDatabase();
+        res.json({
+            status: 'OK',
+            database: 'connected',
+            timestamp: new Date().toISOString()
+        });
+    } catch (error) {
+        res.status(503).json({
+            status: 'ERROR',
+            database: 'disconnected',
+            timestamp: new Date().toISOString()
+        });
+    }
 });
 
 // Serve built frontend in unified production deployments when dist/ exists
@@ -138,18 +148,32 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/shopHub')
-    .then(() => {
-        console.log('Connected to MongoDB');
-        if (require.main === module) {
-            app.listen(PORT, () => {
-                console.log(`Server running on port ${PORT}`);
+const startServer = async () => {
+    try {
+        await migrateDatabase();
+        await checkDatabase();
+        const server = app.listen(PORT, () => {
+            console.log(`Server running on port ${PORT}`);
+        });
+
+        const shutdown = () => {
+            server.close(async () => {
+                try {
+                    await closeDatabase();
+                } catch (error) {
+                    console.error('Error closing Supabase Postgres pool:', error);
+                    process.exitCode = 1;
+                }
             });
-        }
-    })
-    .catch((error) => {
-        console.error('MongoDB connection error:', error);
-        process.exit(1);
-    });
+        };
+        process.once('SIGINT', shutdown);
+        process.once('SIGTERM', shutdown);
+    } catch (error) {
+        console.error('Supabase Postgres connection error:', error);
+        process.exitCode = 1;
+    }
+};
+
+if (require.main === module) startServer();
 
 module.exports = app;

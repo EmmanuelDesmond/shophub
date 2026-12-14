@@ -19,7 +19,7 @@ A professional, full-featured e-commerce website built with React, TypeScript, V
 
 ### Backend
 - **RESTful API** - Express.js with comprehensive endpoints
-- **Database** - MongoDB with Mongoose ODM
+- **Database** - Supabase Postgres
 - **Authentication** - JWT-based auth with role management
 - **Security** - Helmet, CORS, rate limiting, input validation
 - **Product Management** - Full CRUD with search and filtering
@@ -42,8 +42,7 @@ A professional, full-featured e-commerce website built with React, TypeScript, V
 ### Backend
 - Node.js
 - Express.js
-- MongoDB
-- Mongoose
+- Supabase Postgres
 - JWT
 - bcryptjs
 - Express Validator
@@ -84,7 +83,7 @@ Shop Hub/
 
 ### Prerequisites
 - Node.js (v14+)
-- MongoDB (local or cloud)
+- Supabase project with a Postgres connection string
 - npm or yarn
 
 ### Backend Setup
@@ -105,9 +104,9 @@ Shop Hub/
    # Edit .env with your configuration
    ```
 
-4. Start MongoDB service
+4. Set `DATABASE_URL` and `JWT_SECRET` in `backend/.env`; apply the schema migration with `npm run migrate` from the backend folder.
 
-5. Seed database with sample data:
+5. Seed the catalog with sample data:
    ```bash
    npm run seed
    ```
@@ -145,7 +144,7 @@ Frontend will run on `http://localhost:5173`
 ```env
 NODE_ENV=development
 PORT=5000
-MONGODB_URI=mongodb://localhost:27017/shopHub
+DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@YOUR_SUPABASE_HOST:5432/postgres
 JWT_SECRET=your-super-secret-jwt-key
 JWT_EXPIRE=7d
 FRONTEND_URL=http://localhost:5173
@@ -199,14 +198,14 @@ Authorization: Bearer <token>
 ## 🚀 Deployment
 
 ### Backend Deployment
-1. Set `NODE_ENV=production`
-2. Update MongoDB URI to production database
-3. Set strong JWT secret
-4. Configure proper CORS
-5. Deploy to hosting service (Heroku, Railway, etc.)
+1. Create a Supabase Postgres project in Frankfurt.
+2. Deploy the repository Blueprint in `render.yaml` to Render and provide Supabase's session-pooler `DATABASE_URL`.
+3. Render generates `JWT_SECRET`; the same service serves both the storefront and API.
+4. Add Cloudinary credentials in Render to enable durable product-image uploads.
+5. In the Render Shell, run `npm run seed` from `backend/` for the sample catalog, then `npm run seed:admin` after setting unique `ADMIN_EMAIL` and `ADMIN_PASSWORD` values.
 
 ### Frontend Deployment
-1. Build the application:
+The frontend is included in the Render Docker service. For separate static hosting, build the application:
    ```bash
    npm run build
    ```

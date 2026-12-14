@@ -31,7 +31,7 @@ CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 ```
 
-⚠️ **Important:** The hardcoded values in `cloudinary.js` are fallback values only. Production should use `.env` variables.
+⚠️ **Important:** Production image uploads require all three Cloudinary environment variables. Do not store credentials in source control.
 
 ### 3. Check Frontend Console
 
@@ -44,7 +44,7 @@ Look for:
 
 ### 4. Database Verification
 
-After uploading, check MongoDB:
+After uploading, check the Supabase-backed product record:
 - Product should have `image` field with Cloudinary URL (starts with `https://res.cloudinary.com/...`)
 - `isActive` should be `true`
 - Image array should contain the secure URL

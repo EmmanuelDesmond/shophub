@@ -1,6 +1,6 @@
 # ShopHub Backend API
 
-A comprehensive e-commerce backend built with Node.js, Express, and MongoDB.
+A comprehensive e-commerce backend built with Node.js, Express, and Supabase Postgres.
 
 ## Features
 
@@ -16,7 +16,7 @@ A comprehensive e-commerce backend built with Node.js, Express, and MongoDB.
 
 - **Runtime**: Node.js
 - **Framework**: Express.js
-- **Database**: MongoDB with Mongoose ODM
+- **Database**: Supabase Postgres with a JSONB-backed document repository
 - **Authentication**: JWT (JSON Web Tokens)
 - **Validation**: Express Validator
 - **Security**: Helmet, CORS, Rate Limiting
@@ -27,7 +27,7 @@ A comprehensive e-commerce backend built with Node.js, Express, and MongoDB.
 ### Prerequisites
 
 - Node.js (v14 or higher)
-- MongoDB (local or cloud instance)
+- A Supabase project with a Postgres connection string
 - npm or yarn
 
 ### Installation
@@ -39,11 +39,11 @@ A comprehensive e-commerce backend built with Node.js, Express, and MongoDB.
    npm install
    ```
 
-4. Create a `.env` file in the root directory:
+4. Create a `.env` file in the backend directory and set `DATABASE_URL` to the Supabase Postgres connection string. Never expose it in the frontend.
    ```env
    NODE_ENV=development
    PORT=5000
-   MONGODB_URI=mongodb://localhost:27017/shopHub
+   DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@YOUR_SUPABASE_HOST:5432/postgres
    JWT_SECRET=your-super-secret-jwt-key
    JWT_EXPIRE=7d
    FRONTEND_URL=http://localhost:5173
@@ -57,19 +57,28 @@ A comprehensive e-commerce backend built with Node.js, Express, and MongoDB.
    ADMIN_EMAIL=orders@example.com
    ```
 
-5. Start MongoDB service
+5. Apply the checked-in schema migration:
+   ```bash
+   npm run migrate
+   ```
 
-6. Seed the database with sample data:
+6. (Optional) Seed the catalog with sample products and categories:
    ```bash
    npm run seed
    ```
 
-7. Start the development server:
+7. Create the first admin using your own credentials:
+   ```bash
+   npm run seed:admin
+   ```
+   Set `ADMIN_EMAIL` and a unique `ADMIN_PASSWORD` of at least 12 characters in the environment first. The sample catalog seed does not create demo accounts.
+
+8. Start the development server:
    ```bash
    npm run dev
    ```
 
-The server will start on `http://localhost:5000`
+The server will start on `http://localhost:5000` and also applies the schema migration on startup.
 
 ## API Endpoints
 
@@ -170,7 +179,9 @@ The API returns consistent error responses:
 
 - `npm run dev` - Start development server with nodemon
 - `npm start` - Start production server
+- `npm run migrate` - Apply the Supabase Postgres schema
 - `npm run seed` - Seed database with sample data
+- `npm run seed:admin` - Create or reset the admin account from environment credentials
 - `npm run destroy` - Remove all data from database
 
 ### Project Structure
@@ -194,10 +205,11 @@ backend/
 ## Deployment
 
 1. Set `NODE_ENV=production` in environment
-2. Update `MONGODB_URI` to production database
+2. Create the Supabase project in Frankfurt and set `DATABASE_URL` to its Postgres session-pooler connection string
 3. Set strong `JWT_SECRET`
 4. Configure proper CORS settings
-5. Set up proper logging and monitoring
+5. Add Cloudinary credentials for durable product uploads
+6. Deploy from the repository Blueprint (`render.yaml`); it builds the Dockerfile and serves the storefront and API from one service.
 
 ## License
 

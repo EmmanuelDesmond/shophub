@@ -1,34 +1,17 @@
-// Script to check existing users in the database
-import mongoose from 'mongoose';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-// Connect to MongoDB
-const connectDB = async () => {
-    try {
-        const conn = await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/shop-hub');
-        console.log(`MongoDB Connected: ${conn.connection.host}`);
-    } catch (error) {
-        console.error('Database connection error:', error);
-        process.exit(1);
-    }
-};
-
-// User schema (simplified)
-const userSchema = new mongoose.Schema({
-    name: String,
-    email: String,
-    password: String,
-    role: String,
-    resetPasswordToken: String,
-    resetPasswordExpiry: Date,
-});
-
-const User = mongoose.model('User', userSchema);
+const rootDir = path.dirname(fileURLToPath(import.meta.url));
+const backendRequire = createRequire(path.join(rootDir, 'backend', 'package.json'));
+backendRequire('dotenv').config({ path: path.join(rootDir, 'backend', '.env') });
+const { closeDatabase, checkDatabase } = backendRequire('./src/db/postgres');
+const User = backendRequire('./src/models/User');
 
 async function checkUsers() {
     try {
-        await connectDB();
-
-        const users = await User.find({}, 'name email role');
+        await checkDatabase();
+        const users = await User.find().select('name email role');
         console.log('Existing users:');
         users.forEach(user => {
             console.log(`- ${user.name}: ${user.email} (${user.role})`);
@@ -38,10 +21,11 @@ async function checkUsers() {
             console.log('No users found in database');
         }
 
-        process.exit(0);
     } catch (error) {
         console.error('Error checking users:', error);
-        process.exit(1);
+        process.exitCode = 1;
+    } finally {
+        await closeDatabase();
     }
 }
 

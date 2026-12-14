@@ -1,7 +1,5 @@
-const mongoose = require('mongoose');
 const dotenv = require('dotenv');
-const bcrypt = require('bcryptjs');
-const User = require('./src/models/User');
+const { checkDatabase, closeDatabase, migrateDatabase } = require('./src/db/postgres');
 const Product = require('./src/models/Product');
 const Category = require('./src/models/Category');
 const Coupon = require('./src/models/Coupon');
@@ -427,8 +425,8 @@ const buildProductsData = (vendorId) => [
 
 const importData = async () => {
     try {
-        const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/shopHub';
-        await mongoose.connect(uri);
+        await migrateDatabase();
+        await checkDatabase();
 
         await Category.deleteMany();
         await Product.deleteMany();
@@ -436,92 +434,10 @@ const importData = async () => {
         await Category.insertMany(categoriesData);
         console.log('Categories seeded');
 
-        // Ensure default Admin, Vendor, and Customer demo accounts exist
-        const adminEmail = (process.env.ADMIN_EMAIL || 'admin@shophub.com').toLowerCase();
-        const adminPass = process.env.ADMIN_PASSWORD || 'Admin@ShopHub2026!';
-        let adminUser = await User.findOne({ email: adminEmail });
-        if (!adminUser) {
-            const hash = await bcrypt.hash(adminPass, 12);
-            adminUser = await User.create({
-                name: 'Platform Admin',
-                email: adminEmail,
-                password: hash,
-                passwordHash: hash,
-                role: 'ADMIN',
-                status: 'ACTIVE',
-                emailVerified: true
-            });
-            console.log(`Admin account created: ${adminEmail}`);
-        }
-
-        let vendorUser = await User.findOne({ email: 'vendor@shophub.com' });
-        if (!vendorUser) {
-            const hash = await bcrypt.hash('Vendor@ShopHub2026!', 12);
-            vendorUser = await User.create({
-                name: 'TechHub Store',
-                email: 'vendor@shophub.com',
-                phone: '+2348012345678',
-                password: hash,
-                passwordHash: hash,
-                role: 'VENDOR',
-                status: 'ACTIVE',
-                bankName: 'GTBank',
-                accountName: 'TechHub Store Ltd',
-                accountNumber: '0123456789',
-                emailVerified: true
-            });
-            console.log('Vendor account created: vendor@shophub.com');
-        }
-
-        let customerUser = await User.findOne({ email: 'customer@shophub.com' });
-        if (!customerUser) {
-            const hash = await bcrypt.hash('Customer@ShopHub2026!', 12);
-            customerUser = await User.create({
-                name: 'Ada Okafor',
-                email: 'customer@shophub.com',
-                phone: '+2348098765432',
-                password: hash,
-                passwordHash: hash,
-                role: 'CUSTOMER',
-                status: 'ACTIVE',
-                addresses: [{
-                    type: 'home',
-                    street: '14 Admiralty Way, Lekki Phase 1',
-                    city: 'Lagos',
-                    state: 'Lagos',
-                    postcode: '105102',
-                    country: 'Nigeria',
-                    isDefault: true
-                }],
-                emailVerified: true
-            });
-            console.log('Customer account created: customer@shophub.com');
-        }
-
-        const productsData = buildProductsData(vendorUser._id);
-        productsData[0].reviews = [
-            {
-                user: customerUser._id,
-                userName: customerUser.name,
-                rating: 5,
-                title: 'Crystal clear sound & comfort',
-                comment: 'Battery easily lasts all week and active noise cancellation blocks out traffic.',
-                verified: true,
-                helpful: 18
-            },
-            {
-                user: vendorUser._id,
-                userName: 'Tunde Bello',
-                rating: 5,
-                title: 'Worth every Naira',
-                comment: 'Build quality feels truly premium. Fast delivery to Lagos too.',
-                verified: true,
-                helpful: 9
-            }
-        ];
+        const productsData = buildProductsData(null);
 
         await Product.insertMany(productsData);
-        console.log(`Seeded ${productsData.length} products`);
+        console.log(`Seeded ${productsData.length} sample products (no demo accounts created)`);
 
         await Coupon.deleteMany({ code: { $in: ['WELCOME10', 'SAVE5000'] } });
         await Coupon.insertMany([
@@ -551,27 +467,29 @@ const importData = async () => {
         console.log('Store settings initialized');
 
         console.log('Database Seed Success!');
-        process.exit(0);
     } catch (error) {
         console.error('Data Import Error:', error);
-        process.exit(1);
+        process.exitCode = 1;
+    } finally {
+        await closeDatabase();
     }
 };
 
 const destroyData = async () => {
     try {
-        const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/shopHub';
-        await mongoose.connect(uri);
+        await migrateDatabase();
+        await checkDatabase();
 
         await Product.deleteMany();
         await Category.deleteMany();
         await Coupon.deleteMany();
 
         console.log('Catalog Data Destroyed!');
-        process.exit(0);
     } catch (error) {
         console.error('Data Destroy Error:', error);
-        process.exit(1);
+        process.exitCode = 1;
+    } finally {
+        await closeDatabase();
     }
 };
 

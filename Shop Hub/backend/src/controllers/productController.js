@@ -45,6 +45,13 @@ const uploadImageToCloudinary = (buffer, filename) => {
 const handleImageUpload = async (file) => {
     const cleanName = (file.originalname || 'image.jpg').replace(/\.[^/.]+$/, '');
     const ext = path.extname(file.originalname || '') || '.jpg';
+    if (!cloudinary.isConfigured && process.env.NODE_ENV === 'production') {
+        throw new Error('Image uploads require Cloudinary credentials in production');
+    }
+    if (!cloudinary.isConfigured) {
+        const localUrl = await saveImageLocally(file.buffer, `${cleanName}${ext}`);
+        return { url: localUrl, publicId: null };
+    }
     try {
         const result = await uploadImageToCloudinary(file.buffer, cleanName);
         return { url: result.secure_url, publicId: result.public_id };
