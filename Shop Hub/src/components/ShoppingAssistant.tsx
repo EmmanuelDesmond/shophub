@@ -10,6 +10,7 @@ import {
     FaTimes,
     FaUser
 } from 'react-icons/fa';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { Product } from '@/types/index';
@@ -41,7 +42,7 @@ const quickPrompts = [
 const initialMessage: ChatMessage = {
     id: 1,
     role: 'assistant',
-    text: 'Hello! I am **ShopHub Concierge**, your 24/7 support specialist. I can track your live orders, recommend or compare products by budget, check active promo codes, and help with payments, delivery, returns, or selling on ShopHub. How can I assist you today?',
+    text: 'Hello! I am **Baya Concierge**, your 24/7 support specialist. I can track your live orders, recommend or compare products by budget, check active promo codes, and help with payments, delivery, returns, or selling on Baya. How can I assist you today?',
 };
 
 const renderFormattedLine = (line: string, lineIdx: number) => {
@@ -62,6 +63,7 @@ const renderFormattedLine = (line: string, lineIdx: number) => {
 };
 
 const ShoppingAssistant: React.FC = () => {
+    const prefersReduced = useReducedMotion();
     const { addItem } = useCartStore();
     const { currentUser } = useUserStore();
     const [isOpen, setIsOpen] = useState(false);
@@ -137,7 +139,7 @@ const ShoppingAssistant: React.FC = () => {
             const res = await apiCall('/support', {
                 method: 'POST',
                 body: JSON.stringify({
-                    name: ticketName || currentUser?.name || 'ShopHub Customer',
+                    name: ticketName || currentUser?.name || 'Baya Customer',
                     email: ticketEmail || currentUser?.email,
                     subject: ticketSubject,
                     category: 'general',
@@ -174,21 +176,26 @@ const ShoppingAssistant: React.FC = () => {
 
     return (
         <div className="fixed bottom-4 right-4 z-[65] sm:bottom-6 sm:right-6">
-            {isOpen && (
-                <section
-                    className="mb-3 flex h-[min(78vh,40rem)] w-[calc(100vw-2rem)] max-w-[25rem] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
-                    aria-label="ShopHub AI support concierge"
-                >
-                    <header className="flex items-center justify-between bg-secondary px-4 py-3.5 text-white">
-                        <div className="flex items-center gap-3">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-lime-accent text-secondary">
-                                <FaBolt />
-                            </span>
-                            <div>
-                                <h2 className="text-sm font-black tracking-tight">ShopHub AI Support</h2>
-                                <p className="text-[11px] text-lime-accent">● Live catalog &amp; order help</p>
+            <AnimatePresence>
+                {isOpen && (
+                    <motion.section
+                        initial={prefersReduced ? false : { opacity: 0, y: 18, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }}
+                        transition={{ duration: prefersReduced ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        className="mb-3 flex h-[min(78vh,40rem)] w-[calc(100vw-2rem)] max-w-[25rem] origin-bottom-right flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+                        aria-label="Baya AI support concierge"
+                    >
+                        <header className="flex items-center justify-between bg-secondary px-4 py-3.5 text-white">
+                            <div className="flex items-center gap-3">
+                                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-lime-accent text-secondary shadow-sm">
+                                    <FaBolt />
+                                </span>
+                                <div>
+                                    <h2 className="text-sm font-black tracking-tight">Baya AI Support</h2>
+                                    <p className="text-[11px] text-lime-accent">● Live catalog &amp; order help</p>
+                                </div>
                             </div>
-                        </div>
                         <div className="flex items-center gap-1">
                             <button
                                 type="button"
@@ -344,7 +351,7 @@ const ShoppingAssistant: React.FC = () => {
                                 value={input}
                                 onChange={(event) => setInput(event.target.value)}
                                 placeholder="Ask anything about orders, items, payments..."
-                                aria-label="Message ShopHub AI Support"
+                                aria-label="Message Baya AI Support"
                                 className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs sm:text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                             />
                             <button
@@ -357,18 +364,21 @@ const ShoppingAssistant: React.FC = () => {
                             </button>
                         </form>
                     </div>
-                </section>
-            )}
+                    </motion.section>
+                )}
+            </AnimatePresence>
 
-            <button
+            <motion.button
                 type="button"
+                whileHover={prefersReduced ? undefined : { scale: 1.04, y: -2 }}
+                whileTap={prefersReduced ? undefined : { scale: 0.96 }}
                 onClick={() => setIsOpen((open) => !open)}
                 aria-expanded={isOpen}
-                aria-label={isOpen ? 'Close ShopHub AI Support' : 'Open ShopHub AI Support'}
-                className="ml-auto flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-bold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                aria-label={isOpen ? 'Close Baya AI Support' : 'Open Baya AI Support'}
+                className="ml-auto flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-bold text-white shadow-xl transition-colors hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
             >
                 <FaComments /> <span className="hidden sm:inline">AI Support</span>
-            </button>
+            </motion.button>
         </div>
     );
 };

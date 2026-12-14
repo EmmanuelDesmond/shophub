@@ -28,9 +28,9 @@ interface SettingsContextType extends Settings {
 }
 
 const defaultStoreConfig: StorePublicConfig = {
-    storeName: 'ShopHub',
-    tagline: 'Your global marketplace for quality products',
-    supportEmail: 'shophub2006@gmail.com',
+    storeName: 'Baya',
+    tagline: 'Shop Smart. Live Better.',
+    supportEmail: 'support@baya.store',
     supportPhone: '+234 912-093-5154',
     address: 'Abia State, Nigeria',
     currency: 'NGN',
@@ -48,8 +48,8 @@ const defaultStoreConfig: StorePublicConfig = {
     enableBankTransfer: true,
     enableCashOnDelivery: true,
     bankDetails: {
-        bankName: 'ShopHub Escrow Bank (Zenith Bank)',
-        accountName: 'ShopHub Marketplace Ltd',
+        bankName: 'Baya Escrow Bank (Zenith Bank)',
+        accountName: 'Baya Marketplace Ltd',
         accountNumber: '1012345678',
         instructions: 'Include your order reference in the transfer narration.',
     },

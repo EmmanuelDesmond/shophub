@@ -8,7 +8,7 @@ const Accessibility: React.FC = () => {
                 <div className="mb-8">
                     <h1 className="text-4xl font-bold text-gray-900">Accessibility</h1>
                     <p className="mt-4 text-gray-600 text-lg">
-                        ShopHub is committed to making our website accessible to everyone, including customers with disabilities.
+                        Baya is committed to making our website accessible to everyone, including customers with disabilities.
                     </p>
                 </div>
 

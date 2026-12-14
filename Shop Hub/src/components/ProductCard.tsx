@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { FaStar, FaShoppingCart, FaHeart } from 'react-icons/fa';
 import { Product } from '@/types/index';
 import { formatPrice, resolveImageUrl } from '@/utils/helpers';
@@ -8,11 +9,13 @@ import { toast } from 'react-toastify';
 
 interface ProductCardProps {
     product: Product;
+    index?: number;
 }
 
 const placeholderImage = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22 viewBox=%220 0 400 400%22%3E%3Crect width=%22400%22 height=%22400%22 fill=%22%23f3f4f6%22/%3E%3Ctext x=%22200%22 y=%22210%22 font-family=%22Arial%22 font-size=%2228%22 fill=%22%239ca3af%22 text-anchor=%22middle%22%3ENo Image%3C/text%3E%3C/svg%3E';
 
-const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
+const ProductCard: React.FC<ProductCardProps> = ({ product, index = 0 }) => {
+    const prefersReduced = useReducedMotion();
     const navigate = useNavigate();
     const { addItem } = useCartStore();
     const { currentUser } = useUserStore();
@@ -77,7 +80,18 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         : (Array.isArray(product.reviews) ? product.reviews.length : Number(product.reviews || 0));
 
     return (
-        <div className="group flex w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl dark:border-slate-800 dark:bg-slate-900">
+        <motion.div
+            initial={prefersReduced ? false : { opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 'some' }}
+            transition={{
+                duration: prefersReduced ? 0 : 0.38,
+                delay: prefersReduced ? 0 : Math.min(index, 7) * 0.045,
+                ease: [0.22, 1, 0.36, 1],
+            }}
+            whileHover={prefersReduced ? undefined : { y: -4 }}
+            className="group flex w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-shadow duration-300 hover:shadow-xl dark:border-slate-800 dark:bg-slate-900"
+        >
             {/* Image */}
             <Link
                 to={`/product/${product.id}`}
@@ -154,33 +168,41 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
                 {/* Actions */}
                 <div className="mt-1 flex gap-2">
-                    <button
+                    <motion.button
                         type="button"
                         onClick={handleAddToCart}
                         disabled={product.stock === 0}
-                        className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition ${product.stock === 0
+                        whileTap={prefersReduced || product.stock === 0 ? undefined : { scale: 0.96 }}
+                        className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition-colors ${product.stock === 0
                             ? 'cursor-not-allowed bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-500'
-                            : 'bg-primary text-white shadow-sm hover:bg-primary-hover active:scale-[0.98]'
+                            : 'bg-primary text-white shadow-sm hover:bg-primary-hover'
                             }`}
                     >
                         <FaShoppingCart size={13} />
                         {product.stock === 0 ? 'Sold Out' : 'Add to Cart'}
-                    </button>
+                    </motion.button>
 
-                    <button
+                    <motion.button
                         type="button"
                         onClick={handleWishlist}
+                        whileTap={prefersReduced ? undefined : { scale: 0.86 }}
                         aria-label={inWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
-                        className={`flex items-center justify-center rounded-xl border px-3 py-2.5 transition ${inWishlist
+                        className={`flex items-center justify-center rounded-xl border px-3 py-2.5 transition-colors ${inWishlist
                             ? 'border-red-500 bg-red-50 text-red-500 dark:bg-red-950/40'
                             : 'border-slate-200 text-slate-500 hover:border-primary hover:text-primary dark:border-slate-700 dark:text-slate-400'
                             }`}
                     >
-                        <FaHeart size={14} fill={inWishlist ? 'currentColor' : 'none'} />
-                    </button>
+                        <motion.span
+                            animate={inWishlist && !prefersReduced ? { scale: [1, 1.28, 1] } : { scale: 1 }}
+                            transition={{ duration: 0.25 }}
+                            className="inline-flex"
+                        >
+                            <FaHeart size={14} fill={inWishlist ? 'currentColor' : 'none'} />
+                        </motion.span>
+                    </motion.button>
                 </div>
             </div>
-        </div>
+        </motion.div>
     );
 };
 

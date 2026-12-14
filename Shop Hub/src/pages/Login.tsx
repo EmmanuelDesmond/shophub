@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { FaArrowRight, FaCheck, FaEye, FaEyeSlash, FaLock, FaStore } from 'react-icons/fa';
 import { useUserStore } from '@/store/index';
 import Button from '@/components/Button';
+import BrandLogo from '@/components/BrandLogo';
 
 const Login: React.FC = () => {
     const navigate = useNavigate();
@@ -48,9 +49,8 @@ const Login: React.FC = () => {
                     <div className="absolute -right-28 -top-24 h-80 w-80 rounded-full border border-lime-accent/20" />
                     <div className="absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-lime-accent/10 blur-3xl" />
                     <div className="relative">
-                        <Link to="/" className="inline-flex items-center gap-3">
-                            <img src="/logo.png" alt="ShopHub" className="h-11 w-auto" />
-                            <span className="text-2xl font-black tracking-tight">ShopHub</span>
+                        <Link to="/" className="inline-flex items-center">
+                            <BrandLogo size="md" forceDark />
                         </Link>
                         <p className="mt-16 text-xs font-bold uppercase tracking-[0.25em] text-lime-accent">Your everyday edit</p>
                         <h1 className="mt-4 max-w-md text-5xl font-black leading-[0.98] tracking-tight">
@@ -70,11 +70,14 @@ const Login: React.FC = () => {
                 <section className="flex items-center p-6 sm:p-10 lg:p-14">
                     <div className="mx-auto w-full max-w-md">
                         <div className="mb-8">
+                            <div className="mb-5 lg:hidden">
+                                <BrandLogo size="sm" />
+                            </div>
                             <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-primary dark:bg-orange-950/40">
                                 <FaLock />
                             </div>
                             <p className="text-xs font-bold uppercase tracking-[0.22em] text-primary">Welcome back</p>
-                            <h2 className="mt-2 text-3xl font-black tracking-tight text-slate-900 dark:text-white sm:text-4xl">Sign in to ShopHub</h2>
+                            <h2 className="mt-2 text-3xl font-black tracking-tight text-slate-900 dark:text-white sm:text-4xl">Sign in to Baya</h2>
                             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Access your orders, wishlist, and account dashboard.</p>
                         </div>
 
@@ -135,7 +138,7 @@ const Login: React.FC = () => {
 
                         <div className="mt-8 border-t border-slate-100 pt-6 text-center dark:border-slate-800">
                             <p className="text-sm text-slate-500 dark:text-slate-400">
-                                New to ShopHub?{' '}
+                                New to Baya?{' '}
                                 <Link to="/register" className="font-bold text-primary hover:underline">Create a customer account</Link>
                             </p>
                             <Link to="/vendor/register" className="mt-4 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 transition hover:text-primary dark:text-slate-400">

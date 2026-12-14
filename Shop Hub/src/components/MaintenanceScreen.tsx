@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { FaEnvelope, FaLock, FaPhone, FaTools } from 'react-icons/fa';
 import { useSettings } from '@/contexts/SettingsContext';
+import BrandLogo from '@/components/BrandLogo';
 
 const MaintenanceScreen: React.FC = () => {
     const { storeConfig } = useSettings();
@@ -9,7 +10,10 @@ const MaintenanceScreen: React.FC = () => {
     return (
         <main className="flex min-h-screen items-center justify-center bg-secondary px-4 py-12 text-white">
             <div className="w-full max-w-xl rounded-[2rem] border border-white/10 bg-white/5 p-8 text-center shadow-2xl backdrop-blur-xl md:p-12">
-                <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-lime-accent text-2xl text-secondary shadow-lg">
+                <div className="mx-auto mb-5 flex justify-center">
+                    <BrandLogo size="lg" forceDark />
+                </div>
+                <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-lime-accent text-xl text-secondary shadow-lg">
                     <FaTools />
                 </div>
                 <p className="text-xs font-bold uppercase tracking-[0.25em] text-lime-accent">Scheduled maintenance</p>

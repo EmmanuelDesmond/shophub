@@ -647,7 +647,7 @@ const AdminDashboard: React.FC = () => {
                                         size="sm"
                                         variant="outline"
                                         onClick={() => exportCsvFile(
-                                            `shophub-orders-${new Date().toISOString().slice(0, 10)}.csv`,
+                                            `baya-orders-${new Date().toISOString().slice(0, 10)}.csv`,
                                             ['OrderNumber', 'Customer', 'Email', 'Total', 'PaymentMethod', 'PaymentStatus', 'Status', 'Date'],
                                             orders.map((o) => [o.orderNumber || o._id, o.user?.name || 'Guest', o.user?.email || '', o.totalAmount || 0, o.paymentMethod, o.paymentStatus, o.status, o.createdAt])
                                         )}
@@ -701,7 +701,7 @@ const AdminDashboard: React.FC = () => {
                                         size="sm"
                                         variant="outline"
                                         onClick={() => exportCsvFile(
-                                            `shophub-inventory-${new Date().toISOString().slice(0, 10)}.csv`,
+                                            `baya-inventory-${new Date().toISOString().slice(0, 10)}.csv`,
                                             ['Name', 'Category', 'Seller', 'Price', 'Stock', 'Sold', 'Active'],
                                             products.map((p) => [p.name, p.category, p.seller, p.price, p.stock, p.soldCount || 0, p.isActive])
                                         )}
@@ -819,7 +819,7 @@ const AdminDashboard: React.FC = () => {
                                         size="sm"
                                         variant="outline"
                                         onClick={() => exportCsvFile(
-                                            `shophub-${activeTab.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`,
+                                            `baya-${activeTab.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`,
                                             ['Name', 'Email', 'Role', 'Status', 'Joined'],
                                             filteredUsers.map((u) => [u.name, u.email, u.role, u.status, u.createdAt])
                                         )}
@@ -1182,7 +1182,7 @@ const AdminDashboard: React.FC = () => {
                                                 value={settingsForm.maintenanceMessage || ''}
                                                 onChange={(e) => setSettingsForm({ ...settingsForm, maintenanceMessage: e.target.value })}
                                                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900"
-                                                placeholder="We are upgrading ShopHub and will be back shortly!"
+                                                placeholder="We are upgrading Baya and will be back shortly!"
                                             />
                                         </div>
                                     </div>

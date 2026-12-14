@@ -76,7 +76,11 @@ const Home: React.FC = () => {
         <div className="min-h-screen overflow-hidden bg-background text-slate-900 dark:bg-background-dark dark:text-slate-100">
             {/* Hero */}
             <section className="relative bg-secondary text-white">
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_30%,rgba(193,255,85,0.22),transparent_28%),radial-gradient(circle_at_10%_80%,rgba(229,107,69,0.16),transparent_25%)]" />
+                <motion.div
+                    animate={shouldReduceMotion ? undefined : { opacity: [0.75, 1, 0.75], scale: [1, 1.04, 1] }}
+                    transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_75%_30%,rgba(193,255,85,0.22),transparent_28%),radial-gradient(circle_at_10%_80%,rgba(229,107,69,0.16),transparent_25%)]"
+                />
                 <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.05fr_0.95fr] md:py-20 lg:px-8 lg:py-24">
                     <motion.div variants={heroCopyVariants} initial="hidden" animate="visible">
                         <motion.p variants={heroItemVariants} className="mb-4 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.25em] text-lime-accent sm:text-sm">
@@ -101,7 +105,7 @@ const Home: React.FC = () => {
                                     to="/register"
                                     className="inline-flex items-center gap-2 rounded-full border-2 border-white/30 px-7 py-3.5 text-base font-bold text-white transition hover:border-white hover:bg-white hover:text-secondary"
                                 >
-                                    Join ShopHub
+                                    Join Baya
                                 </Link>
                             )}
                         </motion.div>
@@ -134,7 +138,7 @@ const Home: React.FC = () => {
                                     exit="exit"
                                     transition={{ duration: shouldReduceMotion ? 0 : 0.65, ease: [0.22, 1, 0.36, 1] }}
                                     src={heroProduct?.image}
-                                    alt={heroProduct?.name || 'Featured ShopHub product'}
+                                    alt={heroProduct?.name || 'Featured Baya product'}
                                     className="absolute inset-0 h-full w-full object-cover will-change-transform"
                                 />
                             </AnimatePresence>
@@ -215,28 +219,40 @@ const Home: React.FC = () => {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                    {categories.map((category) => (
-                        <Link
+                    {categories.map((category, idx) => (
+                        <motion.div
                             key={category.id || category.name}
-                            to={`/shop?category=${encodeURIComponent(category.name)}`}
-                            className="group relative aspect-[4/5] overflow-hidden rounded-2xl bg-slate-200 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl dark:bg-slate-800"
+                            initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true, amount: 'some' }}
+                            transition={{
+                                duration: shouldReduceMotion ? 0 : 0.4,
+                                delay: shouldReduceMotion ? 0 : Math.min(idx, 5) * 0.05,
+                                ease: [0.22, 1, 0.36, 1],
+                            }}
+                            whileHover={shouldReduceMotion ? undefined : { y: -5 }}
                         >
-                            {category.image && (
-                                <img
-                                    src={category.image}
-                                    alt={`${category.name} products`}
-                                    loading="lazy"
-                                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
-                                />
-                            )}
-                            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-transparent" />
-                            <div className="absolute inset-x-0 bottom-0 p-4 text-left">
-                                <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-lime-accent">Explore</p>
-                                <h3 className="text-sm font-bold leading-tight text-white transition-colors group-hover:text-lime-accent sm:text-base">
-                                    {category.name}
-                                </h3>
-                            </div>
-                        </Link>
+                            <Link
+                                to={`/shop?category=${encodeURIComponent(category.name)}`}
+                                className="group relative block aspect-[4/5] overflow-hidden rounded-2xl bg-slate-200 shadow-sm transition-shadow duration-300 hover:shadow-xl dark:bg-slate-800"
+                            >
+                                {category.image && (
+                                    <img
+                                        src={category.image}
+                                        alt={`${category.name} products`}
+                                        loading="lazy"
+                                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+                                    />
+                                )}
+                                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-transparent" />
+                                <div className="absolute inset-x-0 bottom-0 p-4 text-left">
+                                    <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-lime-accent">Explore</p>
+                                    <h3 className="text-sm font-bold leading-tight text-white transition-colors group-hover:text-lime-accent sm:text-base">
+                                        {category.name}
+                                    </h3>
+                                </div>
+                            </Link>
+                        </motion.div>
                     ))}
                 </div>
             </section>
@@ -256,8 +272,8 @@ const Home: React.FC = () => {
                         </Link>
                     </div>
                     <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
-                        {featuredProducts.map((product) => (
-                            <ProductCard key={product.id} product={product} />
+                        {featuredProducts.map((product, idx) => (
+                            <ProductCard key={product.id} product={product} index={idx} />
                         ))}
                     </div>
                 </div>
@@ -269,8 +285,16 @@ const Home: React.FC = () => {
                     { icon: FaTruck, title: 'Delivery that keeps up', text: 'Fast, trackable shipping from verified sellers across Nigeria and beyond.' },
                     { icon: FaShieldAlt, title: 'Shop with confidence', text: 'Protected payments via Paystack, direct bank transfer, or cash on delivery.' },
                     { icon: FaUndo, title: 'Easy, human returns', text: 'Simple 30-day return requests straight from your customer account.' },
-                ].map(({ icon: Icon, title, text }) => (
-                    <div key={title} className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                ].map(({ icon: Icon, title, text }, idx) => (
+                    <motion.div
+                        key={title}
+                        initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 'some' }}
+                        transition={{ duration: shouldReduceMotion ? 0 : 0.4, delay: shouldReduceMotion ? 0 : idx * 0.08 }}
+                        whileHover={shouldReduceMotion ? undefined : { y: -3 }}
+                        className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+                    >
                         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-xl text-primary dark:bg-orange-950/40">
                             <Icon />
                         </span>
@@ -278,12 +302,18 @@ const Home: React.FC = () => {
                             <h3 className="font-bold text-slate-900 dark:text-white">{title}</h3>
                             <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">{text}</p>
                         </div>
-                    </div>
+                    </motion.div>
                 ))}
             </section>
 
             {/* CTA Banner */}
-            <section className="mx-4 mb-16 overflow-hidden rounded-[2rem] bg-primary px-6 py-14 text-center text-white shadow-xl sm:mx-6 md:mx-auto md:max-w-7xl md:px-10">
+            <motion.section
+                initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.98 }}
+                whileInView={{ opacity: 1, scale: 1 }}
+                viewport={{ once: true, amount: 'some' }}
+                transition={{ duration: shouldReduceMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
+                className="mx-4 mb-16 overflow-hidden rounded-[2rem] bg-primary px-6 py-14 text-center text-white shadow-xl sm:mx-6 md:mx-auto md:max-w-7xl md:px-10"
+            >
                 <p className="text-xs font-bold uppercase tracking-[0.25em] text-white/80">Your next find is waiting</p>
                 <h2 className="mx-auto mt-3 max-w-xl text-3xl font-black tracking-tight sm:text-4xl md:text-5xl">
                     Good things look better in your cart.
@@ -299,10 +329,10 @@ const Home: React.FC = () => {
                         to="/vendor/register"
                         className="inline-flex items-center gap-2 rounded-full border border-white/40 px-7 py-3 text-sm font-bold text-white transition hover:bg-white/10"
                     >
-                        Sell on ShopHub
+                        Sell on Baya
                     </Link>
                 </div>
-            </section>
+            </motion.section>
         </div>
     );
 };

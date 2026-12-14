@@ -8,7 +8,7 @@ const CookiePolicy: React.FC = () => {
                 <div className="mb-8">
                     <h1 className="text-4xl font-bold text-gray-900">Cookie Policy</h1>
                     <p className="mt-4 text-gray-600 text-lg">
-                        This Cookie Policy explains how ShopHub uses cookies and similar technologies to improve your experience.
+                        This Cookie Policy explains how Baya uses cookies and similar technologies to improve your experience.
                     </p>
                 </div>
 

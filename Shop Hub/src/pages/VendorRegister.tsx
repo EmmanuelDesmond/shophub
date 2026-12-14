@@ -30,7 +30,7 @@ const VendorRegister: React.FC = () => {
     return (
         <main className="flex min-h-screen items-center justify-center bg-secondary px-4 py-12">
             <div className="w-full max-w-lg rounded-3xl border border-white/10 bg-white p-7 shadow-2xl dark:border-slate-800 dark:bg-slate-900 md:p-10">
-                <p className="text-xs font-bold uppercase tracking-[0.22em] text-primary">Sell with ShopHub</p>
+                <p className="text-xs font-bold uppercase tracking-[0.22em] text-primary">Sell with Baya</p>
                 <h1 className="mt-2 text-3xl font-black text-slate-900 dark:text-white">Open your storefront</h1>
                 <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
                     Create a vendor account and start reaching thousands of shoppers.

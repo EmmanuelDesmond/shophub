@@ -19,7 +19,7 @@ const faqs = [
         a: 'Eligible items can be returned within 30 days. Sign in to your Account → Orders, select your order, and click Request Return.'
     },
     {
-        q: 'How do I become a vendor on ShopHub?',
+        q: 'How do I become a vendor on Baya?',
         a: 'Click "Become a Vendor" in the footer or register at /vendor/register to launch your storefront and upload products immediately.'
     }
 ];

@@ -70,11 +70,11 @@ const sendOrderConfirmationEmail = async ({ to, name, order }) => {
             ${order.shippingAddress.country}
         </p>
         <p>If you have any questions, reply to this email and we will get back to you shortly.</p>
-        <p>Thank you for shopping with ShopHub.</p>
+        <p>Thank you for shopping with Baya.</p>
     `;
 
     const mailOptions = {
-        from: process.env.EMAIL_FROM || `ShopHub <${process.env.EMAIL_USER}>`,
+        from: process.env.EMAIL_FROM || `Baya <${process.env.EMAIL_USER}>`,
         to,
         subject: `Your order is confirmed - ${order.orderNumber}`,
         html
@@ -119,7 +119,7 @@ const sendVendorOrderNotification = async ({ order, vendor, items }) => {
     `;
 
     const mailOptions = {
-        from: process.env.EMAIL_FROM || `ShopHub <${process.env.EMAIL_USER}>`,
+        from: process.env.EMAIL_FROM || `Baya <${process.env.EMAIL_USER}>`,
         to: vendor.email,
         subject: `You have a new order to fulfill - ${order.orderNumber}`,
         html
@@ -159,7 +159,7 @@ const sendVendorLowStockNotification = async ({ vendor, products }) => {
     `;
 
     const mailOptions = {
-        from: process.env.EMAIL_FROM || `ShopHub <${process.env.EMAIL_USER}>`,
+        from: process.env.EMAIL_FROM || `Baya <${process.env.EMAIL_USER}>`,
         to: vendor.email,
         subject: 'Low stock alert for your products',
         html
@@ -184,7 +184,7 @@ const sendAdminOrderNotification = async ({ order, user }) => {
     `;
 
     const mailOptions = {
-        from: process.env.EMAIL_FROM || `ShopHub <${process.env.EMAIL_USER}>`,
+        from: process.env.EMAIL_FROM || `Baya <${process.env.EMAIL_USER}>`,
         to: adminEmail,
         subject: `New Order Received ${order.orderNumber}`,
         html

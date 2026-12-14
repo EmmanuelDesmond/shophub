@@ -65,7 +65,7 @@ const Cart: React.FC = () => {
                     </div>
                     <h1 className="text-3xl font-black text-slate-900 dark:text-white">Your cart is empty</h1>
                     <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                        Explore the ShopHub catalog and add items to your cart.
+                        Explore the Baya catalog and add items to your cart.
                     </p>
                     <Link
                         to="/shop"

@@ -3,6 +3,7 @@ import { FaFacebook, FaTwitter, FaInstagram, FaLinkedin, FaCreditCard, FaTruck, 
 import { Link } from 'react-router-dom';
 import { useSettings } from '@/contexts/SettingsContext';
 import { formatPrice } from '@/utils/helpers';
+import BrandLogo from '@/components/BrandLogo';
 
 const Footer: React.FC = () => {
     const currentYear = new Date().getFullYear();
@@ -51,9 +52,8 @@ const Footer: React.FC = () => {
                     <div className="mb-10 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-6">
                         {/* About & Contact */}
                         <div className="lg:col-span-2">
-                            <div className="mb-4 flex items-center gap-2.5">
-                                <img src="/logo.png" alt="ShopHub" className="h-9 w-auto" />
-                                <h3 className="text-xl font-black tracking-tight">{storeConfig.storeName}</h3>
+                            <div className="mb-4 flex items-center gap-3">
+                                <BrandLogo size="sm" forceDark />
                             </div>
                             <p className="mb-5 text-sm leading-6 text-white/65">
                                 {storeConfig.tagline}. Shop curated essentials from verified vendors with protected payments and tracked nationwide delivery.
@@ -115,7 +115,7 @@ const Footer: React.FC = () => {
 
                         {/* Sell & Business */}
                         <div>
-                            <h3 className="mb-4 text-sm font-bold uppercase tracking-wider text-white">Sell on ShopHub</h3>
+                            <h3 className="mb-4 text-sm font-bold uppercase tracking-wider text-white">Sell on Baya</h3>
                             <ul className="space-y-2.5 text-sm text-white/65">
                                 <li><Link to="/vendor/register" className="transition hover:text-lime-accent">Become a Vendor</Link></li>
                                 <li><Link to="/vendor/dashboard" className="transition hover:text-lime-accent">Vendor Portal</Link></li>

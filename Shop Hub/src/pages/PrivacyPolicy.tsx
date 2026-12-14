@@ -8,7 +8,7 @@ const PrivacyPolicy: React.FC = () => {
                 <div className="mb-8">
                     <h1 className="text-4xl font-bold text-gray-900">Privacy Policy</h1>
                     <p className="mt-4 text-gray-600 text-lg">
-                        Your privacy is important to us. This policy explains how ShopHub collects, uses, and protects your information.
+                        Your privacy is important to us. This policy explains how Baya collects, uses, and protects your information.
                     </p>
                 </div>
 

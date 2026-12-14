@@ -8,16 +8,16 @@ const storeSettingsSchema = new mongoose.Schema({
     },
     storeName: {
         type: String,
-        default: 'ShopHub',
+        default: 'Baya',
         trim: true
     },
     tagline: {
         type: String,
-        default: 'Your global marketplace for quality products'
+        default: 'Shop Smart. Live Better.'
     },
     supportEmail: {
         type: String,
-        default: 'shophub2006@gmail.com'
+        default: 'support@baya.store'
     },
     supportPhone: {
         type: String,
@@ -96,8 +96,8 @@ const storeSettingsSchema = new mongoose.Schema({
         default: true
     },
     bankDetails: {
-        bankName: { type: String, default: 'ShopHub Escrow Bank (Zenith Bank)' },
-        accountName: { type: String, default: 'ShopHub Marketplace Ltd' },
+        bankName: { type: String, default: 'Baya Escrow Bank (Zenith Bank)' },
+        accountName: { type: String, default: 'Baya Marketplace Ltd' },
         accountNumber: { type: String, default: '1012345678' },
         instructions: { type: String, default: 'Include your order reference in the transfer narration.' }
     }

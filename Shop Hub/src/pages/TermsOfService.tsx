@@ -8,13 +8,13 @@ const TermsOfService: React.FC = () => {
                 <div className="mb-8">
                     <h1 className="text-4xl font-bold text-gray-900">Terms of Service</h1>
                     <p className="mt-4 text-gray-600 text-lg">
-                        These terms govern your use of ShopHub and explain the rights and responsibilities of both buyers and sellers.
+                        These terms govern your use of Baya and explain the rights and responsibilities of both buyers and sellers.
                     </p>
                 </div>
 
                 <section className="space-y-6 text-gray-700">
                     <div>
-                        <h2 className="text-2xl font-semibold mb-3">Using ShopHub</h2>
+                        <h2 className="text-2xl font-semibold mb-3">Using Baya</h2>
                         <p className="leading-7">
                             You agree to use our platform lawfully and fairly. You must provide accurate information, keep your account secure, and respect the rights of other users.
                         </p>
@@ -23,7 +23,7 @@ const TermsOfService: React.FC = () => {
                     <div>
                         <h2 className="text-2xl font-semibold mb-3">Orders and Payments</h2>
                         <p className="leading-7">
-                            Orders placed through ShopHub are subject to product availability and verification. Payment must be completed through our secure checkout process, and fees may apply for certain services.
+                            Orders placed through Baya are subject to product availability and verification. Payment must be completed through our secure checkout process, and fees may apply for certain services.
                         </p>
                     </div>
 
@@ -37,7 +37,7 @@ const TermsOfService: React.FC = () => {
                     <div>
                         <h2 className="text-2xl font-semibold mb-3">Limitations of Liability</h2>
                         <p className="leading-7">
-                            ShopHub is not liable for indirect damages or losses caused by your use of the site. We work hard to ensure a safe experience, but you use the platform at your own risk.
+                            Baya is not liable for indirect damages or losses caused by your use of the site. We work hard to ensure a safe experience, but you use the platform at your own risk.
                         </p>
                     </div>
                 </section>

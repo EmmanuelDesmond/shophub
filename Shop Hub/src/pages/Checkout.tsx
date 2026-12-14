@@ -694,7 +694,7 @@ const Checkout: React.FC = () => {
 
                             <div className="mt-5 space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-slate-800">
                                 <div className="flex items-center gap-2"><FaTruck className="text-primary" /> Estimated delivery: 1–5 business days</div>
-                                <div className="flex items-center gap-2"><FaLock className="text-emerald-600" /> Protected by ShopHub Buyer Guarantee</div>
+                                <div className="flex items-center gap-2"><FaLock className="text-emerald-600" /> Protected by Baya Buyer Guarantee</div>
                             </div>
                         </div>
                     </div>

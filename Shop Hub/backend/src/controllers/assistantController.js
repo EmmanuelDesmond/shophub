@@ -45,7 +45,7 @@ const STOP_WORDS = new Set([
     'those', 'some', 'any', 'find', 'show', 'looking', 'need', 'want', 'buy', 'get',
     'recommend', 'best', 'good', 'great', 'nice', 'please', 'tell', 'know', 'have',
     'under', 'below', 'above', 'over', 'between', 'price', 'cost', 'much', 'compare', 'vs',
-    'shophub', 'product', 'products', 'item', 'items', 'available', 'stock', 'in',
+    'baya', 'shophub', 'product', 'products', 'item', 'items', 'available', 'stock', 'in',
     'work', 'works', 'working', 'make', 'help', 'give', 'take', 'accept', 'support'
 ]);
 
@@ -98,7 +98,7 @@ const tryExternalLLM = async ({ message, history, contextSummary }) => {
     const geminiKey = process.env.GEMINI_API_KEY;
 
     const systemPrompt = [
-        'You are ShopHub Concierge, a warm, concise, and highly professional e-commerce customer & vendor support specialist.',
+        'You are Baya Concierge, a warm, concise, and highly professional e-commerce customer & vendor support specialist.',
         'Always answer accurately using ONLY the live store facts provided below. Never invent prices, policies, or order statuses.',
         'Use clear formatting, keep replies helpful and under 180 words unless listing order or comparison details.',
         '',
@@ -213,7 +213,7 @@ const generateProfessionalReply = ({
         }
         if (!user) {
             return {
-                text: `To check live order status and tracking numbers, please sign in to your ShopHub account and open the **Orders** tab. If you need immediate help with an order reference, our human support team can look it up for you.`,
+                text: `To check live order status and tracking numbers, please sign in to your Baya account and open the **Orders** tab. If you need immediate help with an order reference, our human support team can look it up for you.`,
                 actions: [
                     { label: 'Sign In to Track Order', route: '/login' },
                     { label: 'Contact Support', route: '/support' }

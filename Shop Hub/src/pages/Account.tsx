@@ -218,7 +218,7 @@ const Account: React.FC = () => {
                 <section className="rounded-3xl bg-secondary p-7 text-white shadow-xl md:p-10">
                     <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
                         <div>
-                            <p className="text-xs font-bold uppercase tracking-[0.22em] text-lime-accent">Your ShopHub account</p>
+                            <p className="text-xs font-bold uppercase tracking-[0.22em] text-lime-accent">Your Baya account</p>
                             <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Welcome back, {firstName}.</h1>
                             <p className="mt-2 text-sm text-white/70">{currentUser?.email}</p>
                         </div>

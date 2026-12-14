@@ -58,7 +58,7 @@ const Register: React.FC = () => {
                 <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-lg dark:border-slate-800 dark:bg-slate-900">
                     <FaCheckCircle className="mx-auto mb-4 text-5xl text-emerald-500" />
                     <h2 className="text-2xl font-black text-slate-900 dark:text-white">Account Created!</h2>
-                    <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Welcome to ShopHub. Redirecting to your account...</p>
+                    <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Welcome to Baya. Redirecting to your account...</p>
                 </div>
             </main>
         );
@@ -71,7 +71,7 @@ const Register: React.FC = () => {
                     <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-primary dark:bg-orange-950/40">
                         <FaUserPlus size={20} />
                     </div>
-                    <p className="text-xs font-bold uppercase tracking-[0.22em] text-primary">Join ShopHub</p>
+                    <p className="text-xs font-bold uppercase tracking-[0.22em] text-primary">Join Baya</p>
                     <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-900 dark:text-white">Create your account</h1>
                     <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Save favorites, check out faster, and track every order.</p>
                 </div>

@@ -5,7 +5,7 @@ const VITE_PAYSTACK_KEY = import.meta.env.VITE_PAYSTACK_KEY || import.meta.env.V
 export const API_BASE_URL = VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000/api' : '/api');
 export const STRIPE_PUBLIC_KEY = VITE_STRIPE_KEY || '';
 export const PAYSTACK_PUBLIC_KEY = VITE_PAYSTACK_KEY || '';
-export const APP_NAME = 'ShopHub';
+export const APP_NAME = 'Baya';
 export const ITEMS_PER_PAGE = 12;
 export const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 
