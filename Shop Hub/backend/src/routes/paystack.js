@@ -1,14 +1,21 @@
 const express = require('express');
 const { body } = require('express-validator');
-const { initializePayment, verifyPayment } = require('../controllers/paystackController');
+const {
+    getPaymentConfig,
+    initializePayment,
+    verifyPayment,
+    handleWebhook
+} = require('../controllers/paystackController');
 const { protect } = require('../middleware/auth');
 
 const router = express.Router();
-router.use(protect);
+
+router.get('/config', getPaymentConfig);
+router.post('/webhook', handleWebhook);
 
 const initializeValidation = [
-    body('amount').isInt({ min: 100 }).withMessage('Amount must be at least 100 kobo'),
-    body('email').isEmail().withMessage('Valid email is required')
+    body('email').isEmail().withMessage('Valid email is required'),
+    body('amount').optional().isInt({ min: 100 }).withMessage('Amount must be at least 100 kobo')
 ];
 
 const verifyValidation = [
@@ -19,12 +26,10 @@ const verifyValidation = [
     body('shippingAddress.street').notEmpty().withMessage('Shipping street is required'),
     body('shippingAddress.city').notEmpty().withMessage('Shipping city is required'),
     body('shippingAddress.state').notEmpty().withMessage('Shipping state is required'),
-    body('shippingAddress.postcode').notEmpty().withMessage('Shipping postcode is required'),
-    body('shippingAddress.country').notEmpty().withMessage('Shipping country is required'),
-    body('paymentMethod').equals('paystack').withMessage('Payment method must be paystack')
+    body('shippingAddress.country').notEmpty().withMessage('Shipping country is required')
 ];
 
-router.post('/initialize', initializeValidation, initializePayment);
-router.post('/verify', verifyValidation, verifyPayment);
+router.post('/initialize', protect, initializeValidation, initializePayment);
+router.post('/verify', protect, verifyValidation, verifyPayment);
 
 module.exports = router;

@@ -1,5 +1,6 @@
 const { validationResult } = require('express-validator');
 const User = require('../models/User');
+const StoreSettings = require('../models/StoreSettings');
 const { generateToken } = require('../utils/jwt');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
@@ -26,6 +27,10 @@ const publicUser = (user) => ({
     username: user.username,
     email: user.email,
     phone: user.phone,
+    avatar: user.avatar,
+    bankName: user.bankName,
+    accountNumber: user.accountNumber,
+    accountName: user.accountName,
     role: normalizeRole(user.role),
     status: user.status || (user.isActive === false ? 'DISABLED' : 'ACTIVE'),
     addresses: user.addresses,
@@ -123,6 +128,14 @@ const registerVendor = async (req, res, next) => {
         const errors = validationResult(req);
         if (!errors.isEmpty()) {
             return res.status(400).json({ success: false, message: 'Validation failed', errors: errors.array() });
+        }
+
+        const settings = await StoreSettings.getSettings();
+        if (settings && settings.allowVendorRegistration === false) {
+            return res.status(403).json({
+                success: false,
+                message: 'Vendor registration is currently paused by the marketplace administrator.'
+            });
         }
 
         const { name, firstName, lastName, username, email, password, phone } = req.body;
@@ -241,8 +254,13 @@ const updateProfile = async (req, res, next) => {
     try {
         const fieldsToUpdate = {
             name: req.body.name,
+            firstName: req.body.firstName,
+            lastName: req.body.lastName,
             phone: req.body.phone,
-            avatar: req.body.avatar
+            avatar: req.body.avatar,
+            bankName: req.body.bankName,
+            accountNumber: req.body.accountNumber,
+            accountName: req.body.accountName
         };
 
         // Remove undefined fields
@@ -258,7 +276,7 @@ const updateProfile = async (req, res, next) => {
         res.json({
             success: true,
             message: 'Profile updated successfully',
-            data: user
+            data: publicUser(user)
         });
     } catch (error) {
         next(error);
@@ -272,8 +290,14 @@ const changePassword = async (req, res, next) => {
     try {
         const { currentPassword, newPassword } = req.body;
 
-        // Get user with password
-        const user = await User.findById(req.user._id).select('+password');
+        // Get user with password hashes
+        const user = await User.findById(req.user._id).select('+password +passwordHash');
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
 
         // Check current password
         const isMatch = await user.comparePassword(currentPassword);
@@ -284,8 +308,10 @@ const changePassword = async (req, res, next) => {
             });
         }
 
-        // Update password
-        user.password = newPassword;
+        // Hash and update password
+        const hashedPassword = await bcrypt.hash(newPassword, 12);
+        user.password = hashedPassword;
+        user.passwordHash = hashedPassword;
         await user.save();
 
         res.json({
@@ -375,8 +401,10 @@ const resetPassword = async (req, res, next) => {
             });
         }
 
-        // Update password
-        user.password = newPassword;
+        // Hash and update password
+        const hashedPassword = await bcrypt.hash(newPassword, 12);
+        user.password = hashedPassword;
+        user.passwordHash = hashedPassword;
         user.resetPasswordToken = undefined;
         user.resetPasswordExpiry = undefined;
         await user.save();

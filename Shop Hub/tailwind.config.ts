@@ -10,43 +10,48 @@ export default {
         extend: {
             colors: {
                 primary: {
-                    DEFAULT: '#FF6B35',
-                    dark: '#FF8555',
+                    DEFAULT: '#E56B45',
+                    hover: '#CF5734',
+                    dark: '#FF7F57',
                 },
                 secondary: {
-                    DEFAULT: '#004E89',
-                    dark: '#0066B3',
+                    DEFAULT: '#10231F',
+                    light: '#1A3832',
+                    dark: '#0A1714',
+                },
+                lime: {
+                    accent: '#C1FF55',
                 },
                 accent: {
-                    DEFAULT: '#F7931E',
-                    dark: '#FFA940',
+                    DEFAULT: '#F59E0B',
+                    dark: '#FBBF24',
                 },
                 success: '#10B981',
                 danger: '#EF4444',
                 warning: '#F59E0B',
                 info: '#3B82F6',
                 light: {
-                    DEFAULT: '#F3F4F6',
-                    dark: '#374151',
+                    DEFAULT: '#F4F5F2',
+                    dark: '#1E293B',
                 },
                 dark: {
-                    DEFAULT: '#1F2937',
-                    dark: '#111827',
+                    DEFAULT: '#0F172A',
+                    dark: '#090D16',
                 },
                 background: {
-                    DEFAULT: '#FFFFFF',
-                    dark: '#0F172A',
+                    DEFAULT: '#F8F7F4',
+                    dark: '#0B1120',
                 },
                 foreground: {
-                    DEFAULT: '#1F2937',
-                    dark: '#F9FAFB',
+                    DEFAULT: '#0F172A',
+                    dark: '#F8FAFC',
                 },
             },
             fontFamily: {
-                sans: ['Inter', 'system-ui', 'sans-serif'],
+                sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
             },
             screens: {
-                'xs': '320px',
+                'xs': '360px',
                 'sm': '640px',
                 'md': '768px',
                 'lg': '1024px',

@@ -1,276 +1,681 @@
-import React, { useState } from 'react';
-import { FaBoxOpen, FaCamera, FaChartLine, FaCheckCircle, FaCloudUploadAlt, FaExclamationTriangle, FaPlus, FaStore, FaTrash, FaWallet } from 'react-icons/fa';
-import { useUserStore } from '@/store/index';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+    FaBoxOpen,
+    FaChartLine,
+    FaCheckCircle,
+    FaCloudUploadAlt,
+    FaCog,
+    FaEdit,
+    FaExclamationTriangle,
+    FaMoneyBillWave,
+    FaPlus,
+    FaStar,
+    FaStore,
+    FaTrash,
+    FaTruck,
+    FaWallet
+} from 'react-icons/fa';
+import { toast } from 'react-toastify';
+import { apiCall, useProductStore, useUserStore } from '@/store/index';
 import Button from '@/components/Button';
-import { formatPrice, resolveImageUrl } from '@/utils/helpers';
+import Modal from '@/components/Modal';
+import { formatDate, formatPrice, resolveImageUrl } from '@/utils/helpers';
+import { API_BASE_URL } from '@/utils/constants';
+
+type VendorTab = 'Overview' | 'Products' | 'Add Product' | 'Orders' | 'Earnings & Payouts' | 'Reviews' | 'Store Settings';
 
 const VendorDashboard: React.FC = () => {
-    const { currentUser } = useUserStore();
+    const { currentUser, loadUserFromStorage } = useUserStore();
+    const { categories, fetchCategories } = useProductStore();
+
+    const [activeTab, setActiveTab] = useState<VendorTab>('Overview');
+    const [overview, setOverview] = useState<any>(null);
     const [vendorProducts, setVendorProducts] = useState<any[]>([]);
+    const [vendorOrders, setVendorOrders] = useState<any[]>([]);
+    const [payoutData, setPayoutData] = useState<any>(null);
+    const [reviews, setReviews] = useState<any[]>([]);
+
     const [formData, setFormData] = useState({
         name: '',
         description: '',
         price: '',
+        originalPrice: '',
         category: '',
+        brand: '',
+        tags: '',
         stock: '',
-        image: null as File | null
+        image: null as File | null,
+        imageUrl: ''
     });
     const [imagePreview, setImagePreview] = useState<string>('');
     const [restockValues, setRestockValues] = useState<Record<string, string>>({});
+    const [editingProduct, setEditingProduct] = useState<any | null>(null);
+    const [editForm, setEditForm] = useState<any>({});
     const [isLoading, setIsLoading] = useState(false);
-    const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
-    const [error, setError] = useState('');
-    const [success, setSuccess] = useState('');
 
-    const parseResponse = async (response: Response) => {
-        const rawBody = await response.text();
+    // Payout & bank state
+    const [payoutAmount, setPayoutAmount] = useState('');
+    const [payoutNotes, setPayoutNotes] = useState('');
+    const [bankForm, setBankForm] = useState({
+        bankName: currentUser?.bankName || '',
+        accountName: currentUser?.accountName || '',
+        accountNumber: currentUser?.accountNumber || '',
+        phone: currentUser?.phone || ''
+    });
+
+    const loadAllVendorData = useCallback(async () => {
+        if (!currentUser) return;
         try {
-            return rawBody ? JSON.parse(rawBody) : {};
-        } catch {
-            return { message: rawBody };
+            const [ovRes, prodRes, ordRes, payRes, revRes] = await Promise.all([
+                apiCall('/vendor/overview'),
+                apiCall('/products/vendor'),
+                apiCall('/vendor/orders'),
+                apiCall('/vendor/payouts'),
+                apiCall('/vendor/reviews')
+            ]);
+            setOverview(ovRes.data);
+            setVendorProducts(prodRes.data || []);
+            setVendorOrders(ordRes.data || []);
+            setPayoutData(payRes.data);
+            setReviews(revRes.data || []);
+        } catch (err: any) {
+            toast.error(err.message || 'Unable to load vendor data');
         }
-    };
+    }, [currentUser]);
 
-    // Check if user is vendor
-    if (!currentUser || String(currentUser.role).toUpperCase() !== 'VENDOR') {
+    useEffect(() => {
+        fetchCategories();
+        loadAllVendorData();
+    }, [fetchCategories, loadAllVendorData]);
+
+    useEffect(() => {
+        if (currentUser) {
+            setBankForm({
+                bankName: currentUser.bankName || '',
+                accountName: currentUser.accountName || '',
+                accountNumber: currentUser.accountNumber || '',
+                phone: currentUser.phone || ''
+            });
+        }
+    }, [currentUser]);
+
+    useEffect(() => {
+        return () => {
+            if (imagePreview) URL.revokeObjectURL(imagePreview);
+        };
+    }, [imagePreview]);
+
+    const role = String(currentUser?.role || '').toUpperCase();
+    if (!currentUser || (role !== 'VENDOR' && role !== 'ADMIN')) {
         return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+            <div className="flex min-h-[60vh] items-center justify-center px-4">
                 <div className="text-center">
-                    <h2 className="text-2xl font-bold text-gray-900 mb-4">Access Denied</h2>
-                    <p className="text-gray-600">You need to be a vendor to access this page.</p>
+                    <h2 className="text-2xl font-black text-slate-900 dark:text-white">Access Denied</h2>
+                    <p className="mt-2 text-sm text-slate-500">You need a vendor account to access this portal.</p>
                 </div>
             </div>
         );
     }
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleCreateProduct = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!formData.image && !formData.imageUrl.trim()) {
+            return toast.error('Please upload a product image or paste an image URL');
+        }
         setIsLoading(true);
-        setError('');
-        setSuccess('');
-
         try {
-            if (!formData.image) {
-                setError('Please select an image to upload');
-                setIsLoading(false);
-                return;
-            }
-
-            const formDataToSend = new FormData();
-            formDataToSend.append('name', formData.name);
-            formDataToSend.append('description', formData.description);
-            formDataToSend.append('price', formData.price);
-            formDataToSend.append('category', formData.category);
-            formDataToSend.append('stock', formData.stock);
-
-            // Append single image
-            formDataToSend.append('image', formData.image);
+            const fd = new FormData();
+            fd.append('name', formData.name);
+            fd.append('description', formData.description);
+            fd.append('price', formData.price);
+            if (formData.originalPrice) fd.append('originalPrice', formData.originalPrice);
+            fd.append('category', formData.category);
+            if (formData.brand) fd.append('brand', formData.brand);
+            if (formData.tags) fd.append('tags', formData.tags);
+            fd.append('stock', formData.stock);
+            if (formData.image) fd.append('image', formData.image);
+            else if (formData.imageUrl) fd.append('imageUrl', formData.imageUrl);
 
             const token = localStorage.getItem('shopHub_token');
-            const response = await fetch('http://localhost:5000/api/products', {
+            const res = await fetch(`${API_BASE_URL}/products`, {
                 method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
-                body: formDataToSend,
+                headers: { Authorization: `Bearer ${token}` },
+                body: fd
             });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.message || 'Failed to create product');
 
-            const data = await parseResponse(response);
-
-            if (!response.ok) {
-                const errorMsg = data.message || data.error || 'Failed to create product';
-                console.error('Upload error:', errorMsg, data);
-                throw new Error(errorMsg);
-            }
-
-            setSuccess('Product created successfully! Your image has been uploaded to Cloudinary.');
-            
-            // Reset form and clear previews
-            setFormData({
-                name: '',
-                description: '',
-                price: '',
-                category: '',
-                stock: '',
-                image: null
-            });
+            toast.success('Product published to catalog!');
+            setFormData({ name: '', description: '', price: '', originalPrice: '', category: '', brand: '', tags: '', stock: '', image: null, imageUrl: '' });
             setImagePreview('');
-            
-            // Wait a moment before fetching to ensure backend processed it
-            setTimeout(() => {
-                fetchVendorProducts();
-            }, 1000);
+            await loadAllVendorData();
+            setActiveTab('Products');
         } catch (err: any) {
-            console.error('Full error:', err);
-            setError(err.message || 'An error occurred during upload. Check browser console for details.');
+            toast.error(err.message || 'Product creation failed');
         } finally {
             setIsLoading(false);
         }
-    };
-
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-        setFormData({
-            ...formData,
-            [e.target.name]: e.target.value,
-        });
-    };
-
-    const fetchVendorProducts = async () => {
-        if (!currentUser) return;
-        try {
-            const token = localStorage.getItem('shopHub_token');
-            const response = await fetch('http://localhost:5000/api/products/vendor', {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            });
-            const data = await parseResponse(response);
-            if (response.ok) {
-                console.log('Vendor products fetched:', data.data);
-                data.data?.forEach((product: any) => {
-                    console.log(`Product: ${product.name}, Image: ${product.image}`);
-                });
-                setVendorProducts(data.data || []);
-            } else {
-                console.error('Failed to fetch vendor products:', data);
-            }
-        } catch (err) {
-            console.error('Failed to load vendor products', err);
-        }
-    };
-
-    const handleRestockChange = (productId: string, stock: string) => {
-        setRestockValues(prev => ({
-            ...prev,
-            [productId]: stock
-        }));
     };
 
     const handleUpdateStock = async (productId: string) => {
-        const stockValue = restockValues[productId];
-        if (stockValue === undefined || stockValue === null || stockValue.toString().trim() === '') {
-            setError('Please enter a stock quantity');
-            return;
-        }
-
-        const parsedStock = parseInt(stockValue, 10);
-        if (isNaN(parsedStock) || parsedStock < 0) {
-            setError('Please enter a valid non-negative stock quantity');
-            return;
-        }
-
+        const val = restockValues[productId];
+        if (val === undefined || val.trim() === '') return;
+        const parsed = parseInt(val, 10);
+        if (isNaN(parsed) || parsed < 0) return toast.error('Invalid stock quantity');
+        setIsLoading(true);
         try {
-            setIsLoading(true);
-            setError('');
-            const token = localStorage.getItem('shopHub_token');
-            const response = await fetch(`http://localhost:5000/api/products/${productId}/stock`, {
+            await apiCall(`/products/${productId}/stock`, {
                 method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`
-                },
-                body: JSON.stringify({ stock: parsedStock })
+                body: JSON.stringify({ stock: parsed })
             });
-            const data = await parseResponse(response);
-            if (!response.ok) {
-                throw new Error(data.message || 'Failed to update stock');
-            }
-
-            setSuccess('Stock updated successfully');
-            setRestockValues(prev => ({ ...prev, [productId]: '' }));
-            fetchVendorProducts();
+            toast.success('Stock updated');
+            setRestockValues((prev) => ({ ...prev, [productId]: '' }));
+            await loadAllVendorData();
         } catch (err: any) {
-            setError(err.message || 'An error occurred');
+            toast.error(err.message || 'Failed to update stock');
         } finally {
             setIsLoading(false);
         }
     };
 
-    const handleDeleteProduct = async (productId: string, productName: string) => {
-        if (!window.confirm(`Delete "${productName}" and its uploaded image? Customers will no longer see it.`)) return;
+    const openEditModal = (product: any) => {
+        setEditingProduct(product);
+        setEditForm({
+            name: product.name || '',
+            description: product.description || '',
+            price: product.price || '',
+            originalPrice: product.originalPrice || '',
+            category: product.category || '',
+            brand: product.brand || '',
+            stock: product.stock ?? 0
+        });
+    };
 
+    const handleSaveEdit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!editingProduct) return;
+        setIsLoading(true);
         try {
-            setDeletingProductId(productId);
-            setError('');
-            setSuccess('');
-            const token = localStorage.getItem('shopHub_token');
-            const response = await fetch(`http://localhost:5000/api/products/${productId}`, {
-                method: 'DELETE',
-                headers: { Authorization: `Bearer ${token}` }
+            await apiCall(`/products/${editingProduct._id || editingProduct.id}`, {
+                method: 'PUT',
+                body: JSON.stringify(editForm)
             });
-            const data = await parseResponse(response);
-            if (!response.ok) throw new Error(data.message || 'Failed to delete product');
-
-            setVendorProducts((products) => products.filter((product) => (product._id || product.id) !== productId));
-            setSuccess('Product and uploaded image deleted successfully.');
+            toast.success('Product updated');
+            setEditingProduct(null);
+            await loadAllVendorData();
         } catch (err: any) {
-            setError(err.message || 'Failed to delete product');
+            toast.error(err.message || 'Update failed');
         } finally {
-            setDeletingProductId(null);
+            setIsLoading(false);
         }
     };
 
-    const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0] ?? null;
-        if (file) {
-            setFormData({
-                ...formData,
-                image: file
+    const handleDeleteProduct = async (productId: string, name: string) => {
+        if (!window.confirm(`Delete "${name}" permanently?`)) return;
+        try {
+            await apiCall(`/products/${productId}`, { method: 'DELETE' });
+            toast.info('Product deleted');
+            await loadAllVendorData();
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to delete product');
+        }
+    };
+
+    const handleOrderStatusChange = async (orderId: string, status: string) => {
+        try {
+            await apiCall(`/vendor/orders/${orderId}/status`, {
+                method: 'PATCH',
+                body: JSON.stringify({ status })
             });
-            setImagePreview(URL.createObjectURL(file));
+            toast.success(`Order marked ${status}`);
+            await loadAllVendorData();
+        } catch (err: any) {
+            toast.error(err.message || 'Could not update order');
         }
     };
 
-    React.useEffect(() => {
-        return () => {
-            if (imagePreview) {
-                URL.revokeObjectURL(imagePreview);
-            }
-        };
-    }, [imagePreview]);
+    const handleRequestPayout = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setIsLoading(true);
+        try {
+            await apiCall('/vendor/payouts', {
+                method: 'POST',
+                body: JSON.stringify({ amount: Number(payoutAmount), notes: payoutNotes })
+            });
+            toast.success('Payout request submitted!');
+            setPayoutAmount('');
+            setPayoutNotes('');
+            await loadAllVendorData();
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to request payout');
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
-    React.useEffect(() => {
-        fetchVendorProducts();
-    }, [currentUser]);
+    const handleSaveBankDetails = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setIsLoading(true);
+        try {
+            await apiCall('/vendor/bank-details', {
+                method: 'PUT',
+                body: JSON.stringify(bankForm)
+            });
+            await loadUserFromStorage();
+            toast.success('Bank & store settings saved');
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to save bank details');
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
-    const lowStockCount = vendorProducts.filter((product) => product.stock > 0 && product.stock <= 5).length;
-    const outOfStockCount = vendorProducts.filter((product) => product.stock === 0).length;
-    const inventoryValue = vendorProducts.reduce((total, product) => total + ((product.price || 0) * (product.stock || 0)), 0);
-    const vendorNavigation = ['Overview', 'Products', 'Add Product', 'Orders', 'Inventory', 'Sales', 'Earnings', 'Payouts', 'Reviews', 'Store Settings'];
+    const navTabs: VendorTab[] = ['Overview', 'Products', 'Add Product', 'Orders', 'Earnings & Payouts', 'Reviews', 'Store Settings'];
 
     return (
-        <div className="min-h-screen bg-[#f4f6f8] px-4 py-8 text-slate-900 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-7xl">
-                <div className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end">
-                    <div><p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-[#e56b45]">Seller workspace</p><h1 className="text-3xl font-black tracking-tight md:text-4xl">Good morning, {currentUser.name.split(' ')[0]}</h1><p className="mt-2 text-slate-500">Keep your store sharp. Here is today&apos;s snapshot.</p></div>
-                    <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#10231f] text-[#c1ff55]"><FaStore /></span><div><p className="font-bold">Your storefront</p><p className="text-xs text-slate-500">Live and visible to shoppers</p></div><FaCheckCircle className="ml-3 text-emerald-500" /></div>
+        <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-7xl space-y-6">
+                {/* Header */}
+                <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+                    <div>
+                        <p className="text-xs font-bold uppercase tracking-[0.22em] text-primary">Seller workspace</p>
+                        <h1 className="mt-1 text-3xl font-black tracking-tight text-slate-900 dark:text-white md:text-4xl">
+                            {currentUser.name}
+                        </h1>
+                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Manage products, fulfill orders, and track earnings.</p>
+                    </div>
+                    <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-secondary text-lime-accent"><FaStore /></span>
+                        <div>
+                            <p className="font-bold text-slate-900 dark:text-white">Storefront Active</p>
+                            <p className="text-xs text-slate-500">{overview?.activeProducts ?? vendorProducts.length} live products</p>
+                        </div>
+                        <FaCheckCircle className="ml-2 text-emerald-500" />
+                    </div>
                 </div>
 
-                {error && <div className="mb-6 flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-medium text-red-700"><FaExclamationTriangle />{error}</div>}
-                {success && <div className="mb-6 flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-700"><FaCheckCircle />{success}</div>}
-
-                <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    {[{ label: 'Live products', value: vendorProducts.length, icon: FaBoxOpen, tone: 'bg-orange-50 text-[#e56b45]' }, { label: 'Inventory value', value: formatPrice(inventoryValue), icon: FaWallet, tone: 'bg-lime-50 text-lime-700' }, { label: 'Low stock', value: lowStockCount, icon: FaExclamationTriangle, tone: 'bg-amber-50 text-amber-700' }, { label: 'Out of stock', value: outOfStockCount, icon: FaChartLine, tone: 'bg-red-50 text-red-600' }].map(({ label, value, icon: Icon, tone }) => <div key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-start justify-between"><span className={`flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}><Icon /></span><span className="text-xs font-bold text-emerald-600">Live</span></div><p className="mt-5 text-2xl font-black tracking-tight">{value}</p><p className="mt-1 text-sm text-slate-500">{label}</p></div>)}
+                {/* KPI Cards */}
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                    {[
+                        { label: 'Gross Sales', value: formatPrice(overview?.grossSales || 0), icon: FaMoneyBillWave, tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40' },
+                        { label: 'Available Payout', value: formatPrice(overview?.availableBalance || 0), icon: FaWallet, tone: 'bg-lime-50 text-lime-700 dark:bg-lime-950/40 dark:text-lime-400' },
+                        { label: 'Total Orders', value: overview?.totalOrders || 0, icon: FaTruck, tone: 'bg-orange-50 text-primary dark:bg-orange-950/40' },
+                        { label: 'Low / Out of Stock', value: `${overview?.lowStockCount || 0} / ${overview?.outOfStockCount || 0}`, icon: FaExclamationTriangle, tone: 'bg-amber-50 text-amber-600 dark:bg-amber-950/40' }
+                    ].map(({ label, value, icon: Icon, tone }) => (
+                        <div key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                            <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}><Icon /></span>
+                            <p className="mt-4 text-xl font-black text-slate-900 dark:text-white sm:text-2xl">{value}</p>
+                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{label}</p>
+                        </div>
+                    ))}
                 </div>
 
-                <div className="mb-8 flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">{vendorNavigation.map((item, index) => <button key={item} type="button" className={`shrink-0 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${index === 0 || item === 'Products' || item === 'Add Product' ? 'bg-[#10231f] text-[#c1ff55]' : 'text-slate-500 hover:bg-slate-50 hover:text-[#e56b45]'}`}>{item}</button>)}</div>
+                {/* Tab Nav */}
+                <div className="flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                    {navTabs.map((tab) => (
+                        <button
+                            key={tab}
+                            type="button"
+                            onClick={() => setActiveTab(tab)}
+                            className={`shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${activeTab === tab
+                                ? 'bg-secondary text-lime-accent'
+                                : 'text-slate-600 hover:bg-slate-50 hover:text-primary dark:text-slate-300 dark:hover:bg-slate-800'
+                                }`}
+                        >
+                            {tab}
+                        </button>
+                    ))}
+                </div>
 
-                <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-                    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
-                        <div className="mb-7 flex items-start justify-between"><div><h2 className="text-xl font-black">Add a product</h2><p className="mt-1 text-sm text-slate-500">Make it easy for customers to say yes.</p></div><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#10231f] text-[#c1ff55]"><FaPlus /></span></div>
-                        <form onSubmit={handleSubmit} className="space-y-5">
-                            <div><label htmlFor="name" className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">Product name *</label><input type="text" id="name" name="name" value={formData.name} onChange={handleChange} required className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-[#e56b45] focus:bg-white focus:ring-4 focus:ring-orange-100" placeholder="e.g. Studio Wireless Headphones" /></div>
-                            <div><label htmlFor="description" className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">Description *</label><textarea id="description" name="description" value={formData.description} onChange={handleChange} required rows={3} className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-[#e56b45] focus:bg-white focus:ring-4 focus:ring-orange-100" placeholder="Tell shoppers what makes this product worth choosing" /></div>
-                            <div className="grid grid-cols-2 gap-4"><div><label htmlFor="price" className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">Price (NGN) *</label><input type="number" id="price" name="price" value={formData.price} onChange={handleChange} required min="0" step="1" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-[#e56b45] focus:bg-white focus:ring-4 focus:ring-orange-100" placeholder="0" /></div><div><label htmlFor="stock" className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">Available stock *</label><input type="number" id="stock" name="stock" value={formData.stock} onChange={handleChange} required min="0" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-[#e56b45] focus:bg-white focus:ring-4 focus:ring-orange-100" placeholder="0" /></div></div>
-                            <div><label htmlFor="category" className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">Category *</label><select id="category" name="category" value={formData.category} onChange={handleChange} required className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-[#e56b45] focus:bg-white focus:ring-4 focus:ring-orange-100"><option value="">Select a category</option><option value="Electronics">Electronics</option><option value="Fashion">Fashion</option><option value="Home & Furniture">Home & Furniture</option><option value="Beauty & Personal Care">Beauty & Personal Care</option><option value="Sports & Outdoors">Sports & Outdoors</option><option value="Gaming">Gaming</option></select></div>
-                            <div><label htmlFor="image" className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">Product image *</label><label htmlFor="image" className="group relative flex min-h-40 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 text-center transition hover:border-[#e56b45] hover:bg-orange-50">{imagePreview ? <img src={imagePreview} alt="Selected product" className="absolute inset-0 h-full w-full object-cover" /> : <><FaCloudUploadAlt className="mb-3 text-3xl text-[#e56b45] transition group-hover:scale-110" /><span className="text-sm font-bold">Drop your image here</span><span className="mt-1 text-xs text-slate-400">JPG, PNG or GIF</span></>}<input type="file" id="image" name="image" onChange={handleImageChange} accept="image/*" required={!imagePreview} className="sr-only" /></label></div>
-                            <Button type="submit" disabled={isLoading} className="w-full rounded-xl bg-[#e56b45] py-3 hover:bg-[#cf5734]">{isLoading ? 'Publishing product...' : 'Publish product'}</Button>
+                {/* OVERVIEW */}
+                {activeTab === 'Overview' && (
+                    <div className="grid gap-6 lg:grid-cols-2">
+                        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                            <h2 className="mb-4 flex items-center gap-2 text-lg font-black text-slate-900 dark:text-white"><FaChartLine className="text-primary" /> Performance Summary</h2>
+                            <div className="grid grid-cols-2 gap-4 text-sm">
+                                <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800">
+                                    <p className="text-xs text-slate-500">Inventory Value</p>
+                                    <p className="mt-1 text-lg font-black">{formatPrice(overview?.inventoryValue || 0)}</p>
+                                </div>
+                                <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800">
+                                    <p className="text-xs text-slate-500">Units Sold</p>
+                                    <p className="mt-1 text-lg font-black">{overview?.totalUnitsSold || 0}</p>
+                                </div>
+                                <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800">
+                                    <p className="text-xs text-slate-500">Net Earnings (after {Math.round((overview?.commissionRate || 0.05) * 100)}% fee)</p>
+                                    <p className="mt-1 text-lg font-black text-emerald-600">{formatPrice(overview?.netEarnings || 0)}</p>
+                                </div>
+                                <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800">
+                                    <p className="text-xs text-slate-500">Paid Out</p>
+                                    <p className="mt-1 text-lg font-black">{formatPrice(overview?.paidTotal || 0)}</p>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                            <div className="mb-4 flex items-center justify-between">
+                                <h2 className="text-lg font-black text-slate-900 dark:text-white">Recent Orders</h2>
+                                <button type="button" onClick={() => setActiveTab('Orders')} className="text-xs font-bold text-primary hover:underline">Manage →</button>
+                            </div>
+                            {vendorOrders.length === 0 ? (
+                                <p className="py-8 text-center text-sm text-slate-500">No vendor orders yet.</p>
+                            ) : (
+                                <div className="space-y-3">
+                                    {vendorOrders.slice(0, 5).map((ord) => (
+                                        <div key={ord._id} className="flex items-center justify-between rounded-2xl border border-slate-100 p-3 dark:border-slate-800">
+                                            <div>
+                                                <p className="text-sm font-bold">{ord.orderNumber || ord._id.slice(-8)}</p>
+                                                <p className="text-xs text-slate-500">{ord.customer?.name || 'Customer'} · {ord.items?.length} item(s)</p>
+                                            </div>
+                                            <div className="text-right">
+                                                <p className="text-sm font-black text-primary">{formatPrice(ord.vendorSubtotal || 0)}</p>
+                                                <span className="text-[11px] font-bold uppercase text-slate-500">{ord.status}</span>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </section>
+                    </div>
+                )}
+
+                {/* PRODUCTS */}
+                {activeTab === 'Products' && (
+                    <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                            <div>
+                                <h2 className="text-xl font-black text-slate-900 dark:text-white">Your Inventory ({vendorProducts.length})</h2>
+                                <p className="text-xs text-slate-500">Edit product details, adjust stock, or remove listings.</p>
+                            </div>
+                            <Button size="sm" onClick={() => setActiveTab('Add Product')} icon={<FaPlus />}>
+                                Add Product
+                            </Button>
+                        </div>
+
+                        {vendorProducts.length === 0 ? (
+                            <div className="rounded-2xl border border-dashed border-slate-200 p-12 text-center dark:border-slate-700">
+                                <FaBoxOpen className="mx-auto mb-3 text-3xl text-slate-300" />
+                                <p className="font-bold">No products listed yet</p>
+                            </div>
+                        ) : (
+                            <div className="space-y-3">
+                                {vendorProducts.map((product) => {
+                                    const pid = product._id || product.id;
+                                    const img = resolveImageUrl(product.image || product.images?.[0] || '');
+                                    return (
+                                        <div key={pid} className="flex flex-col gap-4 rounded-2xl border border-slate-100 p-4 dark:border-slate-800 sm:flex-row sm:items-center">
+                                            <div className="flex min-w-0 flex-1 items-center gap-3">
+                                                <img src={img} alt={product.name} className="h-16 w-16 shrink-0 rounded-xl object-cover bg-slate-100" />
+                                                <div className="min-w-0">
+                                                    <p className="truncate font-bold text-slate-900 dark:text-white">{product.name}</p>
+                                                    <p className="text-xs text-slate-500">{formatPrice(product.price)} · {product.category} · {product.stock} in stock</p>
+                                                    <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${product.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
+                                                        {product.isActive ? 'Active' : 'Hidden by Admin'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    value={restockValues[pid] ?? String(product.stock)}
+                                                    onChange={(e) => setRestockValues({ ...restockValues, [pid]: e.target.value })}
+                                                    className="w-20 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold dark:border-slate-700 dark:bg-slate-800"
+                                                />
+                                                <Button size="sm" onClick={() => handleUpdateStock(pid)} disabled={isLoading}>Stock</Button>
+                                                <button type="button" onClick={() => openEditModal(product)} className="rounded-xl border border-slate-200 p-2.5 text-slate-600 hover:border-primary hover:text-primary dark:border-slate-700 dark:text-slate-300" aria-label="Edit product">
+                                                    <FaEdit size={13} />
+                                                </button>
+                                                <button type="button" onClick={() => handleDeleteProduct(pid, product.name)} className="rounded-xl border border-red-200 p-2.5 text-red-500 hover:bg-red-50 dark:border-red-900" aria-label="Delete product">
+                                                    <FaTrash size={13} />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </section>
+                )}
+
+                {/* ADD PRODUCT */}
+                {activeTab === 'Add Product' && (
+                    <section className="mx-auto max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 md:p-8">
+                        <h2 className="mb-6 text-xl font-black text-slate-900 dark:text-white">Publish New Product</h2>
+                        <form onSubmit={handleCreateProduct} className="space-y-4">
+                            <div>
+                                <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Product Name *</label>
+                                <input required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800 dark:text-white" placeholder="Studio Wireless Headphones" />
+                            </div>
+                            <div>
+                                <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Description *</label>
+                                <textarea required rows={3} value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                            </div>
+                            <div className="grid gap-4 sm:grid-cols-3">
+                                <div>
+                                    <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Price (₦) *</label>
+                                    <input required type="number" min={0} value={formData.price} onChange={(e) => setFormData({ ...formData, price: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800" />
+                                </div>
+                                <div>
+                                    <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Compare At Price</label>
+                                    <input type="number" min={0} value={formData.originalPrice} onChange={(e) => setFormData({ ...formData, originalPrice: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800" />
+                                </div>
+                                <div>
+                                    <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Stock *</label>
+                                    <input required type="number" min={0} value={formData.stock} onChange={(e) => setFormData({ ...formData, stock: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800" />
+                                </div>
+                            </div>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div>
+                                    <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Category *</label>
+                                    <select required value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800">
+                                        <option value="">Select category</option>
+                                        {categories.map((c) => <option key={c.id || c.name} value={c.name}>{c.name}</option>)}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Brand</label>
+                                    <input value={formData.brand} onChange={(e) => setFormData({ ...formData, brand: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800" placeholder="e.g. Sony" />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Product Image *</label>
+                                <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-center hover:border-primary dark:border-slate-700 dark:bg-slate-800">
+                                    {imagePreview ? (
+                                        <img src={imagePreview} alt="Preview" className="h-32 rounded-xl object-contain" />
+                                    ) : (
+                                        <>
+                                            <FaCloudUploadAlt className="mb-2 text-3xl text-primary" />
+                                            <span className="text-xs font-bold">Click to upload JPG, PNG, or WebP</span>
+                                        </>
+                                    )}
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        className="sr-only"
+                                        onChange={(e) => {
+                                            const file = e.target.files?.[0] || null;
+                                            if (file) {
+                                                setFormData({ ...formData, image: file });
+                                                setImagePreview(URL.createObjectURL(file));
+                                            }
+                                        }}
+                                    />
+                                </label>
+                                <input
+                                    type="url"
+                                    placeholder="Or paste an image URL (https://...)"
+                                    value={formData.imageUrl}
+                                    onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                                    className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                                />
+                            </div>
+                            <Button type="submit" size="lg" isLoading={isLoading} className="w-full">
+                                Publish Product
+                            </Button>
                         </form>
                     </section>
+                )}
 
-                    <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8"><div className="mb-7 flex items-end justify-between gap-4"><div><h2 className="text-xl font-black">Your inventory</h2><p className="mt-1 text-sm text-slate-500">Manage stock and keep your best sellers available.</p></div><FaCamera className="text-xl text-slate-300" /></div>{vendorProducts.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-6 py-16 text-center"><FaBoxOpen className="mx-auto mb-4 text-3xl text-slate-300" /><p className="font-bold">Your inventory is empty</p><p className="mt-1 text-sm text-slate-500">Publish your first product to start selling.</p></div> : <div className="space-y-3">{vendorProducts.map(product => { const productId = product._id || product.id; const productImage = resolveImageUrl(product.image || (Array.isArray(product.images) && product.images.length > 0 ? product.images[0] : '')); const stockStatus = product.stock === 0 ? 'Out of stock' : product.stock <= 5 ? 'Low stock' : 'In stock'; const statusClass = product.stock === 0 ? 'bg-red-50 text-red-600' : product.stock <= 5 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'; return <div key={productId} className="flex flex-col gap-4 rounded-2xl border border-slate-100 p-3 transition hover:border-slate-300 hover:shadow-sm sm:flex-row sm:items-center"><div className="flex min-w-0 flex-1 items-center gap-3"><div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100"><img src={productImage || '/placeholder-product.svg'} alt={product.name} className="h-full w-full object-cover" /></div><div className="min-w-0"><p className="truncate font-bold">{product.name}</p><p className="mt-1 text-xs text-slate-500">{formatPrice(product.price || 0)} · {product.stock} units</p><span className={`mt-2 inline-flex rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${statusClass}`}>{stockStatus}</span></div></div><div className="flex items-center gap-2 sm:justify-end"><label className="sr-only" htmlFor={`restock-${productId}`}>Stock quantity</label><input id={`restock-${productId}`} type="number" min="0" value={restockValues[productId] ?? product.stock.toString()} onChange={(e) => handleRestockChange(productId, e.target.value)} className="w-20 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-[#e56b45]" /><Button type="button" variant="primary" onClick={() => handleUpdateStock(productId)} disabled={isLoading} className="rounded-xl px-3 py-2 text-xs">Save</Button><button type="button" aria-label={`Delete ${product.name}`} onClick={() => handleDeleteProduct(productId, product.name)} disabled={isLoading || deletingProductId === productId} className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-100 text-red-500 transition hover:bg-red-50 disabled:opacity-50"><FaTrash size={13} /></button></div></div>; })}</div>}</section>
-                </div>
+                {/* ORDERS */}
+                {activeTab === 'Orders' && (
+                    <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                        <h2 className="mb-4 text-xl font-black text-slate-900 dark:text-white">Fulfillment Queue ({vendorOrders.length})</h2>
+                        {vendorOrders.length === 0 ? (
+                            <p className="py-10 text-center text-sm text-slate-500">No orders for your products yet.</p>
+                        ) : (
+                            <div className="space-y-4">
+                                {vendorOrders.map((ord) => (
+                                    <div key={ord._id} className="rounded-2xl border border-slate-100 p-4 dark:border-slate-800">
+                                        <div className="flex flex-wrap items-center justify-between gap-3">
+                                            <div>
+                                                <p className="font-bold">{ord.orderNumber || ord._id.slice(-8)}</p>
+                                                <p className="text-xs text-slate-500">{ord.customer?.name} · {ord.shippingAddress?.city}, {ord.shippingAddress?.state} · {formatDate(ord.createdAt)}</p>
+                                            </div>
+                                            <div className="flex items-center gap-3">
+                                                <span className="font-black text-primary">{formatPrice(ord.vendorSubtotal || 0)}</span>
+                                                <select
+                                                    value={ord.status}
+                                                    onChange={(e) => handleOrderStatusChange(ord._id, e.target.value)}
+                                                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-800"
+                                                >
+                                                    <option value={ord.status}>{ord.status}</option>
+                                                    {['confirmed', 'processing', 'shipped'].filter(s => s !== ord.status).map(s => (
+                                                        <option key={s} value={s}>{s}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div className="mt-3 space-y-1 text-xs text-slate-600 dark:text-slate-300">
+                                            {ord.items.map((i: any, idx: number) => (
+                                                <p key={idx}>• {i.productName} × {i.quantity} ({formatPrice(i.total)})</p>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </section>
+                )}
+
+                {/* EARNINGS & PAYOUTS */}
+                {activeTab === 'Earnings & Payouts' && (
+                    <div className="grid gap-6 lg:grid-cols-2">
+                        <form onSubmit={handleRequestPayout} className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                            <h2 className="text-xl font-black text-slate-900 dark:text-white">Request Payout</h2>
+                            <div className="rounded-2xl bg-secondary p-5 text-white">
+                                <p className="text-xs font-bold uppercase tracking-wider text-lime-accent">Available Balance</p>
+                                <p className="mt-1 text-3xl font-black">{formatPrice(payoutData?.availableBalance || 0)}</p>
+                            </div>
+                            <div>
+                                <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Amount (₦) *</label>
+                                <input required type="number" min={500} max={payoutData?.availableBalance || undefined} value={payoutAmount} onChange={(e) => setPayoutAmount(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800" placeholder="Minimum ₦500" />
+                            </div>
+                            <div>
+                                <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Notes (optional)</label>
+                                <input value={payoutNotes} onChange={(e) => setPayoutNotes(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800" placeholder="Monthly settlement" />
+                            </div>
+                            <Button type="submit" isLoading={isLoading} className="w-full">Submit Payout Request</Button>
+                        </form>
+
+                        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                            <h2 className="mb-4 text-xl font-black text-slate-900 dark:text-white">Payout History</h2>
+                            {(payoutData?.payouts || []).length === 0 ? (
+                                <p className="py-10 text-center text-sm text-slate-500">No payouts requested yet.</p>
+                            ) : (
+                                <div className="space-y-3">
+                                    {payoutData.payouts.map((p: any) => (
+                                        <div key={p._id} className="flex items-center justify-between rounded-2xl border border-slate-100 p-4 dark:border-slate-800">
+                                            <div>
+                                                <p className="font-bold">{formatPrice(p.netAmount)}</p>
+                                                <p className="text-xs text-slate-500">{p.bankName} · {p.accountNumber}</p>
+                                            </div>
+                                            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold uppercase dark:bg-slate-800">{p.status}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </section>
+                    </div>
+                )}
+
+                {/* REVIEWS */}
+                {activeTab === 'Reviews' && (
+                    <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                        <h2 className="mb-4 flex items-center gap-2 text-xl font-black text-slate-900 dark:text-white"><FaStar className="text-amber-400" /> Customer Reviews ({reviews.length})</h2>
+                        {reviews.length === 0 ? (
+                            <p className="py-10 text-center text-sm text-slate-500">No customer reviews on your products yet.</p>
+                        ) : (
+                            <div className="grid gap-4 md:grid-cols-2">
+                                {reviews.map((rev: any) => (
+                                    <div key={rev._id} className="rounded-2xl border border-slate-100 p-4 dark:border-slate-800">
+                                        <p className="text-xs font-bold text-primary">{rev.productName}</p>
+                                        <p className="mt-1 font-bold text-slate-900 dark:text-white">{rev.title} ({rev.rating}★)</p>
+                                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{rev.comment}</p>
+                                        <p className="mt-2 text-xs text-slate-400">By {rev.userName}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </section>
+                )}
+
+                {/* STORE SETTINGS */}
+                {activeTab === 'Store Settings' && (
+                    <form onSubmit={handleSaveBankDetails} className="mx-auto max-w-xl space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 md:p-8">
+                        <h2 className="flex items-center gap-2 text-xl font-black text-slate-900 dark:text-white"><FaCog className="text-primary" /> Payout Bank Details</h2>
+                        <p className="text-xs text-slate-500">Required to receive payouts from completed sales.</p>
+                        <div>
+                            <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Bank Name *</label>
+                            <input required value={bankForm.bankName} onChange={(e) => setBankForm({ ...bankForm, bankName: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800" placeholder="GTBank / Access Bank" />
+                        </div>
+                        <div>
+                            <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Account Name *</label>
+                            <input required value={bankForm.accountName} onChange={(e) => setBankForm({ ...bankForm, accountName: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800" />
+                        </div>
+                        <div>
+                            <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Account Number *</label>
+                            <input required value={bankForm.accountNumber} onChange={(e) => setBankForm({ ...bankForm, accountNumber: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800" />
+                        </div>
+                        <div>
+                            <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Business Phone</label>
+                            <input value={bankForm.phone} onChange={(e) => setBankForm({ ...bankForm, phone: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800" />
+                        </div>
+                        <Button type="submit" isLoading={isLoading} className="w-full">Save Settings</Button>
+                    </form>
+                )}
             </div>
+
+            <Modal isOpen={Boolean(editingProduct)} title="Edit Product" onClose={() => setEditingProduct(null)} size="lg">
+                <form onSubmit={handleSaveEdit} className="space-y-4">
+                    <div>
+                        <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Name</label>
+                        <input required value={editForm.name || ''} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
+                    </div>
+                    <div>
+                        <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Description</label>
+                        <textarea rows={3} required value={editForm.description || ''} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                        <div>
+                            <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Price</label>
+                            <input type="number" required value={editForm.price || 0} onChange={(e) => setEditForm({ ...editForm, price: e.target.value })} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
+                        </div>
+                        <div>
+                            <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Original Price</label>
+                            <input type="number" value={editForm.originalPrice || ''} onChange={(e) => setEditForm({ ...editForm, originalPrice: e.target.value })} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
+                        </div>
+                        <div>
+                            <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Stock</label>
+                            <input type="number" required value={editForm.stock ?? 0} onChange={(e) => setEditForm({ ...editForm, stock: e.target.value })} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-800" />
+                        </div>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                        <Button type="button" variant="outline" onClick={() => setEditingProduct(null)}>Cancel</Button>
+                        <Button type="submit" isLoading={isLoading}>Save Changes</Button>
+                    </div>
+                </form>
+            </Modal>
         </div>
     );
 };

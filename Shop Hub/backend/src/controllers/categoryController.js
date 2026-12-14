@@ -123,8 +123,12 @@ const deleteCategory = async (req, res, next) => {
             });
         }
 
-        category.isActive = false;
-        await category.save();
+        if (req.query.hard === 'true') {
+            await Category.deleteOne({ _id: category._id });
+        } else {
+            category.isActive = false;
+            await category.save();
+        }
 
         res.json({
             success: true,

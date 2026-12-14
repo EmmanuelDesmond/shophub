@@ -58,7 +58,10 @@ categorySchema.index({ sortOrder: 1 });
 // Pre-save middleware to generate slug
 categorySchema.pre('save', function() {
     if (this.isModified('name') && !this.slug) {
-        this.slug = this.name.toLowerCase().replace(/[^a-zA-Z0-9]/g, '-').replace(/-+/g, '-').trim('-');
+        this.slug = this.name
+            .toLowerCase()
+            .replace(/[^a-zA-Z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
     }
 });
 

@@ -1,37 +1,38 @@
 import React from 'react';
-import { useWishlistStore, useUserStore } from '@/store/index';
-import { useNavigate } from 'react-router-dom';
+import { useWishlistStore, useUserStore, useProductStore } from '@/store/index';
+import { Link, useNavigate } from 'react-router-dom';
 import ProductCard from '@/components/ProductCard';
 import Button from '@/components/Button';
-import { FaArrowLeft } from 'react-icons/fa';
+import { FaArrowLeft, FaHeart } from 'react-icons/fa';
 
 const Wishlist: React.FC = () => {
     const { getWishlistProducts } = useWishlistStore();
+    const { products, fetchProducts } = useProductStore();
     const { currentUser } = useUserStore();
     const navigate = useNavigate();
 
-    // If user is not logged in, show login prompt
+    React.useEffect(() => {
+        if (products.length === 0) fetchProducts();
+    }, [products.length, fetchProducts]);
+
     if (!currentUser) {
         return (
-            <main className="min-h-screen flex items-center justify-center px-4">
-                <div className="text-center max-w-md">
-                    <h1 className="text-3xl font-bold mb-4">Your Wishlist</h1>
-                    <p className="text-gray-600 mb-8">
-                        Please log in to view and manage your wishlist.
+            <main className="flex min-h-[70vh] items-center justify-center px-4">
+                <div className="max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                    <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-2xl text-primary dark:bg-orange-950/40">
+                        <FaHeart />
+                    </div>
+                    <h1 className="text-2xl font-black text-slate-900 dark:text-white">Your Wishlist</h1>
+                    <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                        Sign in to view and sync your saved favorite items across devices.
                     </p>
-                    <div className="space-y-4">
-                        <a
-                            href="/login"
-                            className="block w-full bg-primary text-white py-3 px-6 rounded-lg hover:bg-primary/90 transition"
-                        >
-                            Log In
-                        </a>
-                        <a
-                            href="/register"
-                            className="block w-full border border-primary text-primary py-3 px-6 rounded-lg hover:bg-primary hover:text-white transition"
-                        >
+                    <div className="mt-6 space-y-3">
+                        <Link to="/login" className="block w-full rounded-xl bg-primary py-3 text-sm font-bold text-white hover:bg-primary-hover">
+                            Sign In
+                        </Link>
+                        <Link to="/register" className="block w-full rounded-xl border border-primary py-3 text-sm font-bold text-primary hover:bg-primary hover:text-white">
                             Create Account
-                        </a>
+                        </Link>
                     </div>
                 </div>
             </main>
@@ -42,35 +43,39 @@ const Wishlist: React.FC = () => {
 
     if (wishlistProducts.length === 0) {
         return (
-            <main className="min-h-screen py-12 px-4">
-                <div className="max-w-4xl mx-auto">
-                    <h1 className="text-4xl font-bold mb-8">My Wishlist</h1>
-                    <div className="bg-light rounded-lg p-12 text-center">
-                        <div className="text-6xl mb-4">❤️</div>
-                        <p className="text-xl text-gray-600 mb-4">Your wishlist is empty</p>
-                        <p className="text-gray-500 mb-6">Add items to your wishlist to save them for later</p>
-                        <Button variant="primary" onClick={() => navigate('/shop')}>
-                            Start Shopping
-                        </Button>
+            <main className="min-h-[70vh] px-4 py-12 sm:px-6 lg:px-8">
+                <div className="mx-auto max-w-3xl rounded-3xl border border-slate-200 bg-white p-10 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                    <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50 text-3xl text-primary dark:bg-orange-950/40">
+                        <FaHeart />
                     </div>
+                    <h1 className="text-3xl font-black text-slate-900 dark:text-white">Your wishlist is empty</h1>
+                    <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                        Tap the heart icon on any product to save it here for later.
+                    </p>
+                    <Button variant="primary" className="mt-7" onClick={() => navigate('/shop')}>
+                        Start Shopping
+                    </Button>
                 </div>
             </main>
         );
     }
 
     return (
-        <main className="min-h-screen py-12 px-4">
-            <div className="max-w-7xl mx-auto">
+        <main className="min-h-screen px-4 py-10 sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-7xl">
                 <button
+                    type="button"
                     onClick={() => navigate(-1)}
-                    className="flex items-center gap-2 text-primary hover:text-secondary transition mb-8"
+                    className="mb-6 inline-flex items-center gap-2 text-sm font-bold text-slate-600 transition hover:text-primary dark:text-slate-300"
                 >
-                    <FaArrowLeft /> Back
+                    <FaArrowLeft size={12} /> Back
                 </button>
 
-                <h1 className="text-4xl font-bold mb-8">My Wishlist ({wishlistProducts.length})</h1>
+                <h1 className="mb-8 text-3xl font-black text-slate-900 dark:text-white sm:text-4xl">
+                    My Wishlist ({wishlistProducts.length})
+                </h1>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
                     {wishlistProducts.map(product => (
                         <ProductCard key={product.id} product={product} />
                     ))}

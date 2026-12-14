@@ -1,5 +1,18 @@
 const Product = require('../models/Product');
+const Order = require('../models/Order');
 const cloudinary = require('../config/cloudinary');
+const fs = require('fs');
+const path = require('path');
+
+const uploadDir = path.join(__dirname, '..', '..', 'uploads', 'products');
+
+const saveImageLocally = async (buffer, filename) => {
+    await fs.promises.mkdir(uploadDir, { recursive: true });
+    const safeName = `${Date.now()}-${filename.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    const targetPath = path.join(uploadDir, safeName);
+    await fs.promises.writeFile(targetPath, buffer);
+    return `/uploads/products/${safeName}`;
+};
 
 const uploadImageToCloudinary = (buffer, filename) => {
     return new Promise((resolve, reject) => {
@@ -8,24 +21,20 @@ const uploadImageToCloudinary = (buffer, filename) => {
                 folder: 'shop_hub/products',
                 public_id: `product-${Date.now()}-${filename}`,
                 resource_type: 'image',
-                timeout: 60000 // 60 second timeout
+                timeout: 30000
             },
             (error, result) => {
                 if (error) {
-                    console.error('Cloudinary upload error:', error);
                     return reject(new Error(`Cloudinary upload failed: ${error.message}`));
                 }
                 if (!result || !result.secure_url) {
-                    console.error('Cloudinary upload returned invalid result:', result);
                     return reject(new Error('Cloudinary upload returned no secure_url'));
                 }
-                console.log('Image uploaded successfully to Cloudinary:', result.secure_url);
                 resolve(result);
             }
         );
 
         uploadStream.on('error', (error) => {
-            console.error('Upload stream error:', error);
             reject(new Error(`Upload stream failed: ${error.message}`));
         });
 
@@ -33,49 +42,71 @@ const uploadImageToCloudinary = (buffer, filename) => {
     });
 };
 
+const handleImageUpload = async (file) => {
+    const cleanName = (file.originalname || 'image.jpg').replace(/\.[^/.]+$/, '');
+    const ext = path.extname(file.originalname || '') || '.jpg';
+    try {
+        const result = await uploadImageToCloudinary(file.buffer, cleanName);
+        return { url: result.secure_url, publicId: result.public_id };
+    } catch (cloudErr) {
+        console.warn('Cloudinary unavailable, falling back to local upload storage:', cloudErr.message);
+        const localUrl = await saveImageLocally(file.buffer, `${cleanName}${ext}`);
+        return { url: localUrl, publicId: null };
+    }
+};
+
 // @desc    Get all products
 // @route   GET /api/products
 // @access  Public
 const getProducts = async (req, res, next) => {
     try {
-        const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 12;
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 48));
         const skip = (page - 1) * limit;
 
-        // Build query
-        let query = {
-            isActive: true
-        };
+        const query = { isActive: true };
 
-        // Search
         if (req.query.search) {
-            query.$text = { $search: req.query.search };
+            const safeSearch = req.query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(safeSearch, 'i');
+            query.$or = [
+                { name: regex },
+                { description: regex },
+                { category: regex },
+                { brand: regex },
+                { seller: regex },
+                { tags: regex }
+            ];
         }
 
-        // Category filter
         if (req.query.category) {
-            query.category = req.query.category;
+            const safeCat = req.query.category.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            query.category = { $regex: `^${safeCat}$`, $options: 'i' };
         }
 
-        // Price range filter
+        if (req.query.badge) {
+            query.badge = req.query.badge;
+        }
+
+        if (req.query.onSale === 'true') {
+            query.discount = { $gt: 0 };
+        }
+
         if (req.query.minPrice || req.query.maxPrice) {
             query.price = {};
             if (req.query.minPrice) query.price.$gte = parseFloat(req.query.minPrice);
             if (req.query.maxPrice) query.price.$lte = parseFloat(req.query.maxPrice);
         }
 
-        // Rating filter
         if (req.query.rating) {
             query.rating = { $gte: parseFloat(req.query.rating) };
         }
 
-        // Stock filter
         if (req.query.inStock === 'true') {
             query.stock = { $gt: 0 };
         }
 
-        // Sort options
-        let sort = {};
+        const sort = {};
         switch (req.query.sortBy) {
             case 'priceAsc':
                 sort.price = 1;
@@ -93,6 +124,7 @@ const getProducts = async (req, res, next) => {
             default:
                 sort.soldCount = -1;
                 sort.rating = -1;
+                sort.createdAt = -1;
                 break;
         }
 
@@ -127,14 +159,18 @@ const getProduct = async (req, res, next) => {
         const product = await Product.findById(req.params.id)
             .populate('reviews.user', 'name avatar');
 
-        if (!product || !product.isActive) {
+        const isPrivileged = req.user && (
+            req.user.role === 'ADMIN' ||
+            (product?.vendor && product.vendor.toString() === req.user._id.toString())
+        );
+
+        if (!product || (!product.isActive && !isPrivileged)) {
             return res.status(404).json({
                 success: false,
                 message: 'Product not found'
             });
         }
 
-        // Increment view count
         product.viewCount += 1;
         await product.save();
 
@@ -152,15 +188,15 @@ const getProduct = async (req, res, next) => {
 // @access  Public
 const getFeaturedProducts = async (req, res, next) => {
     try {
-        const limit = parseInt(req.query.limit) || 8;
+        const limit = parseInt(req.query.limit, 10) || 8;
 
         const products = await Product.find({
             isActive: true,
-            badge: { $in: ['featured', 'bestseller'] }
+            badge: { $in: ['featured', 'bestseller', 'top-rated', 'premium'] }
         })
             .sort({ soldCount: -1, rating: -1 })
             .limit(limit)
-            .select('name images price originalPrice discount rating reviewCount badge');
+            .select('name image images price originalPrice discount rating reviewCount badge category seller stock');
 
         res.json({
             success: true,
@@ -177,8 +213,8 @@ const getFeaturedProducts = async (req, res, next) => {
 const getProductsByCategory = async (req, res, next) => {
     try {
         const { category } = req.params;
-        const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 12;
+        const page = parseInt(req.query.page, 10) || 1;
+        const limit = parseInt(req.query.limit, 10) || 12;
         const skip = (page - 1) * limit;
 
         const products = await Product.find({
@@ -215,23 +251,29 @@ const getProductsByCategory = async (req, res, next) => {
 const searchProducts = async (req, res, next) => {
     try {
         const { q: query } = req.query;
-        if (!query) {
+        if (!query || !query.trim()) {
             return res.status(400).json({
                 success: false,
                 message: 'Search query is required'
             });
         }
 
-        const products = await Product.find(
-            {
-                $text: { $search: query },
-                isActive: true
-            },
-            { score: { $meta: 'textScore' } }
-        )
-            .sort({ score: { $meta: 'textScore' } })
-            .limit(20)
-            .select('name images price rating category');
+        const safeQuery = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(safeQuery, 'i');
+
+        const products = await Product.find({
+            isActive: true,
+            $or: [
+                { name: regex },
+                { description: regex },
+                { category: regex },
+                { tags: regex },
+                { brand: regex }
+            ]
+        })
+            .sort({ soldCount: -1, rating: -1 })
+            .limit(24)
+            .select('name image images price originalPrice discount rating reviewCount category stock seller');
 
         res.json({
             success: true,
@@ -247,8 +289,8 @@ const searchProducts = async (req, res, next) => {
 // @access  Public
 const getProductReviews = async (req, res, next) => {
     try {
-        const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 10;
+        const page = parseInt(req.query.page, 10) || 1;
+        const limit = parseInt(req.query.limit, 10) || 10;
         const skip = (page - 1) * limit;
 
         const product = await Product.findById(req.params.id)
@@ -262,7 +304,7 @@ const getProductReviews = async (req, res, next) => {
             });
         }
 
-        const reviews = product.reviews.slice(skip, skip + limit);
+        const reviews = product.reviews.slice().reverse().slice(skip, skip + limit);
         const total = product.reviews.length;
 
         res.json({
@@ -286,6 +328,14 @@ const getProductReviews = async (req, res, next) => {
 const addProductReview = async (req, res, next) => {
     try {
         const { rating, title, comment, images } = req.body;
+        const parsedRating = parseInt(rating, 10);
+
+        if (!parsedRating || parsedRating < 1 || parsedRating > 5) {
+            return res.status(400).json({ success: false, message: 'Rating must be between 1 and 5' });
+        }
+        if (!title || !comment) {
+            return res.status(400).json({ success: false, message: 'Review title and comment are required' });
+        }
 
         const product = await Product.findById(req.params.id);
         if (!product) {
@@ -295,7 +345,6 @@ const addProductReview = async (req, res, next) => {
             });
         }
 
-        // Check if user already reviewed this product
         const existingReview = product.reviews.find(
             review => review.user.toString() === req.user._id.toString()
         );
@@ -307,14 +356,20 @@ const addProductReview = async (req, res, next) => {
             });
         }
 
+        const hasPurchased = await Order.exists({
+            user: req.user._id,
+            'items.product': product._id,
+            status: { $ne: 'cancelled' }
+        });
+
         const review = {
             user: req.user._id,
             userName: req.user.name,
-            rating: parseInt(rating),
-            title,
-            comment,
+            rating: parsedRating,
+            title: title.trim(),
+            comment: comment.trim(),
             images: images || [],
-            verified: true // Assuming verified purchase for now
+            verified: Boolean(hasPurchased)
         };
 
         product.reviews.push(review);
@@ -323,7 +378,12 @@ const addProductReview = async (req, res, next) => {
         res.status(201).json({
             success: true,
             message: 'Review added successfully',
-            data: review
+            data: {
+                review: product.reviews[product.reviews.length - 1],
+                rating: product.rating,
+                reviewCount: product.reviewCount,
+                reviews: product.reviews
+            }
         });
     } catch (error) {
         next(error);
@@ -332,9 +392,9 @@ const addProductReview = async (req, res, next) => {
 
 // @desc    Create new product
 // @route   POST /api/products
-// @access  Private (Vendors only)
+// @access  Private (Vendors & Admins)
 const createProduct = async (req, res, next) => {
-    let cloudinaryPublicIds = [];
+    const cloudinaryPublicIds = [];
 
     try {
         const {
@@ -352,41 +412,25 @@ const createProduct = async (req, res, next) => {
             specifications,
             weight,
             dimensions,
-            badge
+            badge,
+            imageUrl
         } = req.body;
 
-        // Check if user is vendor or admin
         if (req.user.role !== 'VENDOR' && req.user.role !== 'ADMIN') {
             return res.status(403).json({
                 success: false,
-                message: 'Only vendors can create products'
+                message: 'Only vendors and administrators can create products'
             });
         }
 
-        // Get uploaded image secure URLs from Cloudinary
         const images = [];
 
         if (req.file) {
-            try {
-                console.log('Starting image upload to Cloudinary...', {
-                    filename: req.file.originalname,
-                    size: req.file.size
-                });
-                const result = await uploadImageToCloudinary(
-                    req.file.buffer, 
-                    req.file.originalname.replace(/\.[^/.]+$/, '')
-                );
-                images.push(result.secure_url);
-                cloudinaryPublicIds.push(result.public_id);
-                console.log('Image upload successful');
-            } catch (uploadError) {
-                console.error('Image upload failed:', uploadError.message);
-                return res.status(400).json({
-                    success: false,
-                    message: `Image upload failed: ${uploadError.message}`,
-                    error: process.env.NODE_ENV === 'development' ? uploadError.message : undefined
-                });
-            }
+            const uploaded = await handleImageUpload(req.file);
+            images.push(uploaded.url);
+            if (uploaded.publicId) cloudinaryPublicIds.push(uploaded.publicId);
+        } else if (imageUrl && typeof imageUrl === 'string' && imageUrl.trim()) {
+            images.push(imageUrl.trim());
         }
 
         if (images.length === 0) {
@@ -396,34 +440,32 @@ const createProduct = async (req, res, next) => {
             });
         }
 
-        // Create product
-        console.log('Creating product with image:', images[0]);
+        const parsedPrice = parseFloat(price);
+        const parsedOriginalPrice = originalPrice ? parseFloat(originalPrice) : undefined;
+        let computedDiscount = discount ? parseFloat(discount) : undefined;
+        if (!computedDiscount && parsedOriginalPrice && parsedOriginalPrice > parsedPrice) {
+            computedDiscount = Math.round(((parsedOriginalPrice - parsedPrice) / parsedOriginalPrice) * 100);
+        }
+
         const product = await Product.create({
             name,
             description,
-            price: parseFloat(price),
-            originalPrice: originalPrice ? parseFloat(originalPrice) : undefined,
-            discount: discount ? parseFloat(discount) : undefined,
+            price: parsedPrice,
+            originalPrice: parsedOriginalPrice,
+            discount: computedDiscount,
             category,
             subcategory,
             image: images[0],
             images,
-            stock: parseInt(stock) || 0,
+            stock: parseInt(stock, 10) || 0,
             seller: seller || req.user.name,
             vendor: req.user._id,
             brand,
-            tags: tags ? (Array.isArray(tags) ? tags : tags.split(',').map(tag => tag.trim())) : [],
-            specifications: specifications ? JSON.parse(specifications) : {},
+            tags: tags ? (Array.isArray(tags) ? tags : tags.split(',').map(tag => tag.trim()).filter(Boolean)) : [],
+            specifications: specifications ? (typeof specifications === 'string' ? JSON.parse(specifications) : specifications) : {},
             weight: weight ? parseFloat(weight) : undefined,
-            dimensions: dimensions ? JSON.parse(dimensions) : undefined,
-            badge
-        });
-
-        console.log('Product created successfully:', {
-            id: product._id,
-            name: product.name,
-            image: product.image,
-            isActive: product.isActive
+            dimensions: dimensions ? (typeof dimensions === 'string' ? JSON.parse(dimensions) : dimensions) : undefined,
+            badge: badge || undefined
         });
 
         res.status(201).json({
@@ -432,8 +474,7 @@ const createProduct = async (req, res, next) => {
             data: product
         });
     } catch (error) {
-        console.error('Create product error:', error);
-        if (cloudinaryPublicIds && cloudinaryPublicIds.length > 0) {
+        if (cloudinaryPublicIds.length > 0) {
             try {
                 await cloudinary.api.delete_resources(cloudinaryPublicIds);
             } catch (cleanupError) {
@@ -444,15 +485,93 @@ const createProduct = async (req, res, next) => {
     }
 };
 
+// @desc    Update product
+// @route   PUT /api/products/:id
+// @access  Private (Product owner or Admin)
+const updateProduct = async (req, res, next) => {
+    try {
+        const product = await Product.findById(req.params.id);
+        if (!product) {
+            return res.status(404).json({ success: false, message: 'Product not found' });
+        }
+
+        const isOwner = product.vendor && product.vendor.toString() === req.user._id.toString();
+        if (!isOwner && req.user.role !== 'ADMIN') {
+            return res.status(403).json({ success: false, message: 'Not authorized to update this product' });
+        }
+
+        const {
+            name,
+            description,
+            price,
+            originalPrice,
+            discount,
+            category,
+            subcategory,
+            stock,
+            seller,
+            brand,
+            tags,
+            badge,
+            isActive,
+            imageUrl
+        } = req.body;
+
+        if (name !== undefined) product.name = name;
+        if (description !== undefined) product.description = description;
+        if (price !== undefined) product.price = parseFloat(price);
+        if (originalPrice !== undefined) product.originalPrice = originalPrice ? parseFloat(originalPrice) : undefined;
+        if (discount !== undefined) product.discount = discount ? parseFloat(discount) : undefined;
+        if (category !== undefined) product.category = category;
+        if (subcategory !== undefined) product.subcategory = subcategory;
+        if (stock !== undefined) product.stock = Math.max(0, parseInt(stock, 10) || 0);
+        if (seller !== undefined) product.seller = seller;
+        if (brand !== undefined) product.brand = brand;
+        if (badge !== undefined) product.badge = badge || undefined;
+        if (isActive !== undefined) product.isActive = Boolean(isActive === true || isActive === 'true');
+        if (tags !== undefined) {
+            product.tags = Array.isArray(tags)
+                ? tags
+                : String(tags).split(',').map(tag => tag.trim()).filter(Boolean);
+        }
+
+        if (product.originalPrice && product.originalPrice > product.price && !discount) {
+            product.discount = Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
+        }
+
+        if (req.file) {
+            const uploaded = await handleImageUpload(req.file);
+            product.image = uploaded.url;
+            product.images = [uploaded.url, ...(product.images || []).filter(img => img !== uploaded.url)];
+        } else if (imageUrl && typeof imageUrl === 'string' && imageUrl.trim()) {
+            product.image = imageUrl.trim();
+            if (!product.images.includes(imageUrl.trim())) {
+                product.images = [imageUrl.trim(), ...(product.images || [])];
+            }
+        }
+
+        await product.save();
+
+        res.json({
+            success: true,
+            message: 'Product updated successfully',
+            data: product
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 // @desc    Get vendor products
 // @route   GET /api/products/vendor
 // @access  Private (Vendor/Admin)
 const getVendorProducts = async (req, res, next) => {
     try {
         const products = await Product.find({
-            vendor: req.user._id,
-            isActive: true
-        }).select('-__v');
+            vendor: req.user._id
+        })
+            .sort({ createdAt: -1 })
+            .select('-__v');
 
         res.json({
             success: true,
@@ -485,7 +604,8 @@ const updateProductStock = async (req, res, next) => {
             });
         }
 
-        if (product.vendor.toString() !== req.user._id.toString() && req.user.role !== 'ADMIN') {
+        const isOwner = product.vendor && product.vendor.toString() === req.user._id.toString();
+        if (!isOwner && req.user.role !== 'ADMIN') {
             return res.status(403).json({
                 success: false,
                 message: 'You are not authorized to update this product'
@@ -556,7 +676,7 @@ const deleteProduct = async (req, res, next) => {
 
         res.json({
             success: true,
-            message: 'Product and uploaded images deleted successfully'
+            message: 'Product deleted successfully'
         });
     } catch (error) {
         next(error);
@@ -572,6 +692,7 @@ module.exports = {
     getProductReviews,
     addProductReview,
     createProduct,
+    updateProduct,
     getVendorProducts,
     updateProductStock,
     deleteProduct

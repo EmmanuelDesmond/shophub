@@ -14,7 +14,24 @@ interface SettingsBarProps {
 const SettingsBar: React.FC<SettingsBarProps> = ({ className = '' }) => {
     const { theme, toggleTheme } = useTheme();
     const { currentUser } = useUserStore();
-    const { deliveryLocation, orderUpdates, priceDropAlerts, backInStockAlerts, marketingEmails, loginAlerts, personalizedRecommendations, setDeliveryLocation, setOrderUpdates, setPriceDropAlerts, setBackInStockAlerts, setMarketingEmails, setLoginAlerts, setPersonalizedRecommendations, resetSettings } = useSettings();
+    const {
+        storeConfig,
+        deliveryLocation,
+        orderUpdates,
+        priceDropAlerts,
+        backInStockAlerts,
+        marketingEmails,
+        loginAlerts,
+        personalizedRecommendations,
+        setDeliveryLocation,
+        setOrderUpdates,
+        setPriceDropAlerts,
+        setBackInStockAlerts,
+        setMarketingEmails,
+        setLoginAlerts,
+        setPersonalizedRecommendations,
+        resetSettings
+    } = useSettings();
     const [isOpen, setIsOpen] = useState(false);
     const panelRef = useRef<HTMLDivElement>(null);
 
@@ -34,38 +51,48 @@ const SettingsBar: React.FC<SettingsBarProps> = ({ className = '' }) => {
     }, []);
 
     return (
-        <div className={`relative bg-slate-900 text-white z-[60] ${className}`} ref={panelRef}>
-            <div className="max-w-7xl mx-auto flex min-h-10 items-center justify-between gap-4 px-4 text-xs sm:text-sm">
-                <div className="flex items-center gap-2 text-slate-200">
-                    <FaTruck className="text-primary" aria-hidden="true" />
-                    <span>Delivering to <strong className="text-white">{deliveryLocation}</strong></span>
+        <div className={`relative z-[60] bg-secondary text-white ${className}`} ref={panelRef}>
+            <div className="mx-auto flex min-h-9 max-w-7xl items-center justify-between gap-2 px-4 text-[11px] sm:px-6 sm:text-xs lg:px-8">
+                <div className="flex min-w-0 items-center gap-2 text-white/80">
+                    <FaTruck className="shrink-0 text-lime-accent" aria-hidden="true" />
+                    <span className="truncate">
+                        Delivering to <strong className="text-white">{deliveryLocation}</strong>
+                    </span>
                 </div>
-                <div className="flex items-center gap-3">
-                    <span className="hidden sm:inline text-slate-400">Free shipping over ₦50,000</span>
+
+                {storeConfig.announcementEnabled && storeConfig.announcementText && (
+                    <span className="hidden lg:inline-block truncate font-medium text-lime-accent">
+                        {storeConfig.announcementText}
+                    </span>
+                )}
+
+                <div className="flex shrink-0 items-center gap-3">
                     <button
                         type="button"
                         onClick={() => setIsOpen((open) => !open)}
                         aria-expanded={isOpen}
                         aria-controls="store-settings-panel"
-                        className="flex items-center gap-2 rounded-md px-2 py-1.5 font-medium text-white transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-primary"
+                        className="flex items-center gap-1.5 rounded-md px-2 py-1 font-medium text-white transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-lime-accent"
                     >
-                        <FaGlobe aria-hidden="true" /> Settings <FaChevronDown className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                        <FaGlobe aria-hidden="true" />
+                        <span>Preferences</span>
+                        <FaChevronDown className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
                     </button>
                 </div>
             </div>
 
             {isOpen && (
-                <div id="store-settings-panel" role="dialog" aria-label="Store settings" className="absolute right-4 top-full mt-2 max-h-[calc(100vh-5rem)] w-[min(92vw,24rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                <div id="store-settings-panel" role="dialog" aria-label="Store settings" className="absolute right-4 top-full mt-2 max-h-[calc(100vh-5rem)] w-[min(92vw,24rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 text-slate-800 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
                     <div className="flex items-start justify-between border-b border-slate-200 pb-3 dark:border-slate-700">
                         <div>
-                            <h2 className="font-semibold">Shopping preferences</h2>
+                            <h2 className="font-bold">Shopping preferences</h2>
                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Saved automatically on this device.</p>
                         </div>
                         <button type="button" onClick={() => setIsOpen(false)} aria-label="Close settings" className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"><FaTimes /></button>
                     </div>
 
                     <label className="mt-4 block text-sm font-medium" htmlFor="delivery-location">Delivery location</label>
-                    <select id="delivery-location" value={deliveryLocation} onChange={(event) => setDeliveryLocation(event.target.value as DeliveryLocation)} className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:border-slate-700 dark:bg-slate-800">
+                    <select id="delivery-location" value={deliveryLocation} onChange={(event) => setDeliveryLocation(event.target.value as DeliveryLocation)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800">
                         {locations.map((location) => <option key={location} value={location}>{location}</option>)}
                     </select>
 
@@ -80,7 +107,7 @@ const SettingsBar: React.FC<SettingsBarProps> = ({ className = '' }) => {
                     <div className="mt-5 space-y-4 border-t border-slate-200 pt-4 dark:border-slate-700">
                         <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"><FaShieldAlt className="text-primary" /> Security</p>
                         <SettingToggle label="Login alerts" checked={loginAlerts} onChange={setLoginAlerts} description="Get notified about new sign-ins" />
-                        <Link to={currentUser ? '/forgot-password' : '/login'} onClick={() => setIsOpen(false)} className="flex items-center justify-between rounded-lg py-1 text-sm hover:text-primary"><span className="flex items-center gap-3"><FaLock className="text-slate-400" /> {currentUser ? 'Change password' : 'Sign in to manage security'}</span><span className="text-slate-400">›</span></Link>
+                        <Link to={currentUser ? '/account' : '/login'} onClick={() => setIsOpen(false)} className="flex items-center justify-between rounded-lg py-1 text-sm hover:text-primary"><span className="flex items-center gap-3"><FaLock className="text-slate-400" /> {currentUser ? 'Account & password security' : 'Sign in to manage security'}</span><span className="text-slate-400">›</span></Link>
                     </div>
 
                     <div className="mt-5 space-y-4 border-t border-slate-200 pt-4 dark:border-slate-700">
@@ -90,12 +117,12 @@ const SettingsBar: React.FC<SettingsBarProps> = ({ className = '' }) => {
                     </div>
 
                     <div className="mt-5 space-y-4 border-t border-slate-200 pt-4 dark:border-slate-700">
-                        <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">General</p>
+                        <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Appearance</p>
                         <button type="button" onClick={toggleTheme} className="flex w-full items-center justify-between text-left text-sm">
-                            <span className="flex items-center gap-3"><span className="rounded-md bg-slate-100 p-2 dark:bg-slate-800">{theme === 'light' ? <FaMoon /> : <FaSun />}</span>Appearance</span>
-                            <span className="text-xs text-slate-500 dark:text-slate-400">{theme === 'light' ? 'Light' : 'Dark'}</span>
+                            <span className="flex items-center gap-3"><span className="rounded-md bg-slate-100 p-2 dark:bg-slate-800">{theme === 'light' ? <FaMoon /> : <FaSun className="text-amber-400" />}</span>Theme</span>
+                            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{theme === 'light' ? 'Light' : 'Dark'}</span>
                         </button>
-                        <button type="button" onClick={resetSettings} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-left text-sm text-slate-600 transition hover:border-primary hover:text-primary dark:border-slate-700 dark:text-slate-300">Reset all preferences</button>
+                        <button type="button" onClick={resetSettings} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-left text-sm text-slate-600 transition hover:border-primary hover:text-primary dark:border-slate-700 dark:text-slate-300">Reset all preferences</button>
                     </div>
                 </div>
             )}

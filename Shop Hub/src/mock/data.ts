@@ -4,11 +4,11 @@ import SmartPhone from '../assets/images/SmartPhone.jpeg';
 import Laptop from '../assets/images/Laptop.jpeg';
 import Hoodie from '../assets/images/Hoodie.jpeg';
 import JBL from '../assets/images/JBL.jpeg';
-import Cap from '@/assets/Cap.jpeg';
-import EarPods from '@/assets/EarPods.jpeg';
-import Speaker from '@/assets/Speaker.jpeg';
+import Cap from '../assets/images/Cap.jpeg';
+import EarPods from '../assets/images/EarPods.jpeg';
+import Speaker from '../assets/images/JBL2.jpeg';
 import Mouse from '../assets/images/Mouse.jpeg';
-import Shoes from '@/assets/Shoes.jpeg';
+import Shoes from '../assets/images/Shoes.jpeg';
 import Headset from '../assets/images/Headset.jpeg';
 import WristWatch from '../assets/images/WristWatch.jpeg';
 import Furniture from '../assets/images/Furniture.jpeg';
@@ -37,7 +37,7 @@ export const mockCategories: Category[] = [
     },
     {
         id: '3',
-        name: 'Home & Funitures',
+        name: 'Home & Furniture',
         icon: '🏠',
         image: Furniture,
         subcategories: ['Furniture', 'Decor', 'Kitchen', 'Bedding'],

@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useUserStore } from '../store';
-import Button from '../components/Button';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { useUserStore } from '@/store/index';
+import Button from '@/components/Button';
 
 const ResetPassword: React.FC = () => {
     const [password, setPassword] = useState('');
@@ -27,31 +26,17 @@ const ResetPassword: React.FC = () => {
         setError('');
         setMessage('');
 
-        if (password !== confirmPassword) {
-            setError('Passwords do not match');
-            return;
-        }
-
-        if (password.length < 6) {
-            setError('Password must be at least 6 characters long');
-            return;
-        }
-
-        if (!token) {
-            setError('Invalid reset token');
-            return;
-        }
+        if (password !== confirmPassword) return setError('Passwords do not match');
+        if (password.length < 6) return setError('Password must be at least 6 characters long');
+        if (!token) return setError('Invalid reset token');
 
         setIsLoading(true);
-
         try {
             await resetPassword(token, password);
-            setMessage('Password reset successfully! Redirecting to login...');
-            setTimeout(() => {
-                navigate('/login');
-            }, 2000);
+            setMessage('Password reset successfully! Redirecting to sign in...');
+            setTimeout(() => navigate('/login'), 1500);
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to reset password');
+            setError(err.message || 'Failed to reset password');
         } finally {
             setIsLoading(false);
         }
@@ -59,98 +44,59 @@ const ResetPassword: React.FC = () => {
 
     if (!token) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-                <div className="max-w-md w-full space-y-8">
-                    <div className="text-center">
-                        <h2 className="text-3xl font-extrabold text-gray-900">Invalid Reset Link</h2>
-                        <p className="mt-2 text-sm text-gray-600">
-                            This password reset link is invalid or has expired.
-                        </p>
-                        <div className="mt-6">
-                            <Button
-                                onClick={() => navigate('/forgot-password')}
-                                className="w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700"
-                            >
-                                Request New Reset Link
-                            </Button>
-                        </div>
-                    </div>
+            <main className="flex min-h-[75vh] items-center justify-center px-4 py-12">
+                <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-lg dark:border-slate-800 dark:bg-slate-900">
+                    <h1 className="text-2xl font-black text-slate-900 dark:text-white">Invalid Reset Link</h1>
+                    <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">This password reset link is invalid or expired.</p>
+                    <Button className="mt-6 w-full" onClick={() => navigate('/forgot-password')}>
+                        Request New Reset Link
+                    </Button>
                 </div>
-            </div>
+            </main>
         );
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-md w-full space-y-8">
-                <div>
-                    <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-                        Reset your password
-                    </h2>
-                    <p className="mt-2 text-center text-sm text-gray-600">
-                        Enter your new password below.
-                    </p>
-                </div>
+        <main className="flex min-h-[75vh] items-center justify-center px-4 py-12">
+            <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-lg dark:border-slate-800 dark:bg-slate-900">
+                <h1 className="text-2xl font-black text-slate-900 dark:text-white">Reset your password</h1>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Enter your new password below.</p>
 
-                <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+                <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
                     <div>
-                        <label htmlFor="password" className="sr-only">
-                            New Password
-                        </label>
+                        <label htmlFor="password" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">New Password</label>
                         <input
                             id="password"
-                            name="password"
                             type="password"
-                            autoComplete="new-password"
                             required
-                            className="appearance-none rounded-md relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                             placeholder="New password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                         />
                     </div>
-
                     <div>
-                        <label htmlFor="confirmPassword" className="sr-only">
-                            Confirm New Password
-                        </label>
+                        <label htmlFor="confirmPassword" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">Confirm Password</label>
                         <input
                             id="confirmPassword"
-                            name="confirmPassword"
                             type="password"
-                            autoComplete="new-password"
                             required
-                            className="appearance-none rounded-md relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                             placeholder="Confirm new password"
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
                         />
                     </div>
 
-                    {error && (
-                        <div className="text-red-600 text-sm text-center">
-                            {error}
-                        </div>
-                    )}
+                    {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</div>}
+                    {message && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700">{message}</div>}
 
-                    {message && (
-                        <div className="text-green-600 text-sm text-center">
-                            {message}
-                        </div>
-                    )}
-
-                    <div>
-                        <Button
-                            type="submit"
-                            disabled={isLoading}
-                            className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
-                        >
-                            {isLoading ? <LoadingSpinner /> : 'Reset Password'}
-                        </Button>
-                    </div>
+                    <Button type="submit" isLoading={isLoading} className="w-full">
+                        Reset Password
+                    </Button>
                 </form>
             </div>
-        </div>
+        </main>
     );
 };
 

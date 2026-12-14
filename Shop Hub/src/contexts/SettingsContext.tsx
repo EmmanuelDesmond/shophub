@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { StorePublicConfig } from '@/types/index';
+import { API_BASE_URL } from '@/utils/constants';
 
 export type DeliveryLocation = 'Nigeria' | 'Ghana' | 'Kenya' | 'United Kingdom' | 'United States';
 
@@ -13,6 +15,8 @@ interface Settings {
 }
 
 interface SettingsContextType extends Settings {
+    storeConfig: StorePublicConfig;
+    refreshStoreConfig: () => Promise<void>;
     setDeliveryLocation: (location: DeliveryLocation) => void;
     setOrderUpdates: (enabled: boolean) => void;
     setPriceDropAlerts: (enabled: boolean) => void;
@@ -22,6 +26,34 @@ interface SettingsContextType extends Settings {
     setPersonalizedRecommendations: (enabled: boolean) => void;
     resetSettings: () => void;
 }
+
+const defaultStoreConfig: StorePublicConfig = {
+    storeName: 'ShopHub',
+    tagline: 'Your global marketplace for quality products',
+    supportEmail: 'shophub2006@gmail.com',
+    supportPhone: '+234 912-093-5154',
+    address: 'Abia State, Nigeria',
+    currency: 'NGN',
+    taxRate: 0.08,
+    freeShippingThreshold: 50000,
+    standardShippingCost: 2500,
+    expressShippingCost: 5000,
+    overnightShippingCost: 10000,
+    allowVendorRegistration: true,
+    maintenanceMode: false,
+    maintenanceMessage: 'We are currently performing scheduled upgrades to improve your shopping experience. We will be back shortly!',
+    announcementEnabled: true,
+    announcementText: 'Free standard shipping on orders over ₦50,000',
+    enablePaystack: true,
+    enableBankTransfer: true,
+    enableCashOnDelivery: true,
+    bankDetails: {
+        bankName: 'ShopHub Escrow Bank (Zenith Bank)',
+        accountName: 'ShopHub Marketplace Ltd',
+        accountNumber: '1012345678',
+        instructions: 'Include your order reference in the transfer narration.',
+    },
+};
 
 const defaultSettings: Settings = {
     deliveryLocation: 'Nigeria',
@@ -55,6 +87,24 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             return defaultSettings;
         }
     });
+    const [storeConfig, setStoreConfig] = useState<StorePublicConfig>(defaultStoreConfig);
+
+    const refreshStoreConfig = useCallback(async () => {
+        try {
+            const response = await fetch(`${API_BASE_URL}/settings/public`);
+            if (!response.ok) return;
+            const json = await response.json();
+            if (json?.success && json.data) {
+                setStoreConfig({ ...defaultStoreConfig, ...json.data });
+            }
+        } catch {
+            // Keep default config offline
+        }
+    }, []);
+
+    useEffect(() => {
+        refreshStoreConfig();
+    }, [refreshStoreConfig]);
 
     useEffect(() => {
         localStorage.setItem(storageKey, JSON.stringify(settings));
@@ -64,6 +114,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         <SettingsContext.Provider
             value={{
                 ...settings,
+                storeConfig,
+                refreshStoreConfig,
                 setDeliveryLocation: (deliveryLocation) => setSettings((current) => ({ ...current, deliveryLocation })),
                 setOrderUpdates: (orderUpdates) => setSettings((current) => ({ ...current, orderUpdates })),
                 setPriceDropAlerts: (priceDropAlerts) => setSettings((current) => ({ ...current, priceDropAlerts })),

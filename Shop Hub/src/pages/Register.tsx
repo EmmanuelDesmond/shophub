@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FaEye, FaEyeSlash } from 'react-icons/fa';
+import { FaArrowRight, FaCheckCircle, FaEye, FaEyeSlash, FaUserPlus } from 'react-icons/fa';
 import { useUserStore } from '@/store/index';
 import Button from '@/components/Button';
 
@@ -24,215 +24,157 @@ const Register: React.FC = () => {
         e.preventDefault();
         setError('');
 
-        // Validation
         if (formData.password !== formData.confirmPassword) {
-            setError('Passwords do not match');
-            return;
+            return setError('Passwords do not match');
         }
-
         if (formData.password.length < 6) {
-            setError('Password must be at least 6 characters long');
-            return;
+            return setError('Password must be at least 6 characters long');
         }
 
         setIsLoading(true);
-
         try {
-            const success = await register({
+            const ok = await register({
                 name: formData.name,
                 email: formData.email,
                 password: formData.password,
                 phone: formData.phone || undefined,
             });
-
-            if (success) {
+            if (ok) {
                 setSuccess(true);
-                setTimeout(() => {
-                    navigate('/account', { replace: true });
-                }, 2000);
+                setTimeout(() => navigate('/account', { replace: true }), 1200);
             } else {
-                const storeError = useUserStore.getState().error;
-                setError(storeError || 'Registration failed. Please try again.');
+                setError(useUserStore.getState().error || 'Registration failed. Please try again.');
             }
-        } catch (err) {
-            const storeError = useUserStore.getState().error;
-            setError(storeError || 'An error occurred. Please try again.');
+        } catch {
+            setError(useUserStore.getState().error || 'An error occurred. Please try again.');
         } finally {
             setIsLoading(false);
         }
     };
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setFormData({
-            ...formData,
-            [e.target.name]: e.target.value,
-        });
-    };
-
     if (success) {
         return (
-            <div className="min-h-screen bg-gradient-to-r from-green-500 to-blue-600 flex items-center justify-center py-12 px-4">
-                <div className="max-w-md w-full">
-                    <div className="bg-white rounded-lg shadow-xl p-8 text-center">
-                        <div className="text-6xl mb-4">✅</div>
-                        <h2 className="text-2xl font-bold text-gray-900 mb-2">Account Created!</h2>
-                        <p className="text-gray-600 mb-4">Welcome to ShopHub! Redirecting you to the homepage...</p>
-                        <Link to="/" className="text-primary hover:text-secondary font-medium">
-                            Continue Shopping →
-                        </Link>
-                    </div>
+            <main className="flex min-h-[75vh] items-center justify-center px-4 py-12">
+                <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-lg dark:border-slate-800 dark:bg-slate-900">
+                    <FaCheckCircle className="mx-auto mb-4 text-5xl text-emerald-500" />
+                    <h2 className="text-2xl font-black text-slate-900 dark:text-white">Account Created!</h2>
+                    <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Welcome to ShopHub. Redirecting to your account...</p>
                 </div>
-            </div>
+            </main>
         );
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-r from-purple-500 to-pink-600 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-md w-full space-y-8">
-                <div className="bg-white rounded-lg shadow-xl p-8">
-                    <div className="text-center">
-                        <h2 className="text-3xl font-bold text-gray-900 mb-2">Create Account</h2>
-                        <p className="text-gray-600">Join ShopHub and start shopping</p>
+        <main className="min-h-screen px-4 py-10 sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-lg rounded-3xl border border-slate-200 bg-white p-7 shadow-xl dark:border-slate-800 dark:bg-slate-900 sm:p-10">
+                <div className="mb-7">
+                    <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-primary dark:bg-orange-950/40">
+                        <FaUserPlus size={20} />
+                    </div>
+                    <p className="text-xs font-bold uppercase tracking-[0.22em] text-primary">Join ShopHub</p>
+                    <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-900 dark:text-white">Create your account</h1>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Save favorites, check out faster, and track every order.</p>
+                </div>
+
+                <form className="space-y-4" onSubmit={handleSubmit}>
+                    {error && (
+                        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+                            {error}
+                        </div>
+                    )}
+
+                    <div>
+                        <label htmlFor="name" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">Full Name *</label>
+                        <input
+                            id="name"
+                            name="name"
+                            type="text"
+                            required
+                            value={formData.name}
+                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                            placeholder="Ada Okafor"
+                        />
                     </div>
 
-                    <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-                        {error && (
-                            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md">
-                                {error}
-                            </div>
-                        )}
+                    <div>
+                        <label htmlFor="email" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">Email Address *</label>
+                        <input
+                            id="email"
+                            name="email"
+                            type="email"
+                            required
+                            value={formData.email}
+                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                            placeholder="you@example.com"
+                        />
+                    </div>
 
-                        <div className="space-y-4">
-                            <div>
-                                <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
-                                    Full Name
-                                </label>
+                    <div>
+                        <label htmlFor="phone" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">Phone Number (Optional)</label>
+                        <input
+                            id="phone"
+                            name="phone"
+                            type="tel"
+                            value={formData.phone}
+                            onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-primary focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                            placeholder="+234 801 234 5678"
+                        />
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label htmlFor="password" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">Password *</label>
+                            <div className="relative">
                                 <input
-                                    id="name"
-                                    name="name"
-                                    type="text"
+                                    id="password"
+                                    name="password"
+                                    type={showPassword ? 'text' : 'password'}
                                     required
-                                    value={formData.name}
-                                    onChange={handleChange}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                                    placeholder="Enter your full name"
+                                    value={formData.password}
+                                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 pr-10 text-sm outline-none focus:border-primary focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                    placeholder="Min 6 chars"
                                 />
-                            </div>
-
-                            <div>
-                                <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-                                    Email Address
-                                </label>
-                                <input
-                                    id="email"
-                                    name="email"
-                                    type="email"
-                                    required
-                                    value={formData.email}
-                                    onChange={handleChange}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                                    placeholder="Enter your email"
-                                />
-                            </div>
-
-                            <div>
-                                <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1">
-                                    Phone Number (Optional)
-                                </label>
-                                <input
-                                    id="phone"
-                                    name="phone"
-                                    type="tel"
-                                    value={formData.phone}
-                                    onChange={handleChange}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                                    placeholder="Enter your phone number"
-                                />
-                            </div>
-
-                            <div>
-                                <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
-                                    Password
-                                </label>
-                                <div className="relative">
-                                    <input
-                                        id="password"
-                                        name="password"
-                                        type={showPassword ? 'text' : 'password'}
-                                        required
-                                        value={formData.password}
-                                        onChange={handleChange}
-                                        className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                                        placeholder="Create a password"
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                                    >
-                                        {showPassword ? (
-                                            <FaEyeSlash className="text-gray-400 hover:text-gray-600" />
-                                        ) : (
-                                            <FaEye className="text-gray-400 hover:text-gray-600" />
-                                        )}
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div>
-                                <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-1">
-                                    Confirm Password
-                                </label>
-                                <div className="relative">
-                                    <input
-                                        id="confirmPassword"
-                                        name="confirmPassword"
-                                        type={showConfirmPassword ? 'text' : 'password'}
-                                        required
-                                        value={formData.confirmPassword}
-                                        onChange={handleChange}
-                                        className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                                        placeholder="Confirm your password"
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                        className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                                    >
-                                        {showConfirmPassword ? (
-                                            <FaEyeSlash className="text-gray-400 hover:text-gray-600" />
-                                        ) : (
-                                            <FaEye className="text-gray-400 hover:text-gray-600" />
-                                        )}
-                                    </button>
-                                </div>
+                                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
+                                    {showPassword ? <FaEyeSlash /> : <FaEye />}
+                                </button>
                             </div>
                         </div>
 
                         <div>
-                            <Button
-                                type="submit"
-                                variant="primary"
-                                size="lg"
-                                isLoading={isLoading}
-                                className="w-full"
-                            >
-                                {isLoading ? 'Creating Account...' : 'Create Account'}
-                            </Button>
+                            <label htmlFor="confirmPassword" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">Confirm *</label>
+                            <div className="relative">
+                                <input
+                                    id="confirmPassword"
+                                    name="confirmPassword"
+                                    type={showConfirmPassword ? 'text' : 'password'}
+                                    required
+                                    value={formData.confirmPassword}
+                                    onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 pr-10 text-sm outline-none focus:border-primary focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                    placeholder="Repeat password"
+                                />
+                                <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
+                                    {showConfirmPassword ? <FaEyeSlash /> : <FaEye />}
+                                </button>
+                            </div>
                         </div>
+                    </div>
 
-                        <div className="text-center">
-                            <p className="text-gray-600">
-                                Already have an account?{' '}
-                                <Link to="/login" className="text-primary hover:text-secondary font-medium">
-                                    Sign in here
-                                </Link>
-                            </p>
-                        </div>
-                    </form>
-                </div>
+                    <Button type="submit" variant="primary" size="lg" isLoading={isLoading} className="mt-2 w-full">
+                        {isLoading ? 'Creating Account...' : <>Create Account <FaArrowRight /></>}
+                    </Button>
+                </form>
+
+                <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                    Already have an account?{' '}
+                    <Link to="/login" className="font-bold text-primary hover:underline">Sign in</Link>
+                </p>
             </div>
-        </div>
+        </main>
     );
 };
 

@@ -52,22 +52,23 @@ const addAddress = async (req, res, next) => {
         const user = await User.findById(req.user._id);
 
         const newAddress = {
-            id: Date.now().toString(),
             ...req.body
         };
 
         // If this is the default address, unset others
         if (newAddress.isDefault) {
-            user.addresses.forEach(addr => addr.isDefault = false);
+            user.addresses.forEach(addr => { addr.isDefault = false; });
         }
 
         user.addresses.push(newAddress);
         await user.save();
 
+        const createdAddress = user.addresses[user.addresses.length - 1];
+
         res.status(201).json({
             success: true,
             message: 'Address added successfully',
-            data: newAddress
+            data: createdAddress
         });
     } catch (error) {
         next(error);

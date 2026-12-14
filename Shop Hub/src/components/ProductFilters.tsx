@@ -1,14 +1,28 @@
 import React from 'react';
-import { useFilterStore } from '@/store/index';
-import { mockCategories } from '@/mock/data';
+import { useFilterStore, useProductStore } from '@/store/index';
 import { FaChevronDown, FaChevronUp } from 'react-icons/fa';
 
 const ProductFilters: React.FC = () => {
-    const { priceRange, selectedCategories, rating, setPriceRange, setSelectedCategories, setRating, resetFilters } = useFilterStore();
+    const { categories } = useProductStore();
+    const {
+        priceRange,
+        selectedCategories,
+        rating,
+        inStockOnly,
+        onSaleOnly,
+        setPriceRange,
+        setSelectedCategories,
+        setRating,
+        setInStockOnly,
+        setOnSaleOnly,
+        resetFilters
+    } = useFilterStore();
+
     const [expandedSections, setExpandedSections] = React.useState({
         category: true,
         price: true,
         rating: true,
+        availability: true,
     });
 
     const toggleSection = (section: keyof typeof expandedSections) => {
@@ -27,37 +41,39 @@ const ProductFilters: React.FC = () => {
     };
 
     return (
-        <div className="bg-white rounded-lg shadow p-4 h-fit sticky top-24">
-            <div className="flex justify-between items-center mb-4">
-                <h3 className="font-bold text-lg">Filters</h3>
+        <div className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:sticky lg:top-28">
+            <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+                <h3 className="text-lg font-black text-slate-900 dark:text-white">Filters</h3>
                 <button
+                    type="button"
                     onClick={resetFilters}
-                    className="text-primary text-sm hover:underline transition"
+                    className="text-xs font-bold uppercase tracking-wider text-primary hover:underline"
                 >
                     Clear All
                 </button>
             </div>
 
             {/* Categories */}
-            <div className="mb-6 border-b pb-4">
+            <div className="mb-5 border-b border-slate-100 pb-4 dark:border-slate-800">
                 <button
+                    type="button"
                     onClick={() => toggleSection('category')}
-                    className="w-full flex justify-between items-center font-semibold mb-3 hover:text-primary transition"
+                    className="mb-3 flex w-full items-center justify-between text-sm font-bold text-slate-800 hover:text-primary dark:text-slate-200"
                 >
                     <span>Categories</span>
-                    {expandedSections.category ? <FaChevronUp /> : <FaChevronDown />}
+                    {expandedSections.category ? <FaChevronUp size={12} /> : <FaChevronDown size={12} />}
                 </button>
                 {expandedSections.category && (
                     <div className="space-y-2">
-                        {mockCategories.map(category => (
-                            <label key={category.id} className="flex items-center gap-2 cursor-pointer group">
+                        {categories.map(category => (
+                            <label key={category.id || category.name} className="group flex cursor-pointer items-center gap-2.5">
                                 <input
                                     type="checkbox"
                                     checked={selectedCategories.includes(category.name)}
                                     onChange={() => handleCategoryChange(category.name)}
-                                    className="w-4 h-4 accent-primary"
+                                    className="h-4 w-4 rounded accent-primary"
                                 />
-                                <span className="text-sm text-gray-700 group-hover:text-primary transition">
+                                <span className="text-sm text-slate-600 transition group-hover:text-primary dark:text-slate-300">
                                     {category.name}
                                 </span>
                             </label>
@@ -66,31 +82,65 @@ const ProductFilters: React.FC = () => {
                 )}
             </div>
 
+            {/* Availability & Deals */}
+            <div className="mb-5 border-b border-slate-100 pb-4 dark:border-slate-800">
+                <button
+                    type="button"
+                    onClick={() => toggleSection('availability')}
+                    className="mb-3 flex w-full items-center justify-between text-sm font-bold text-slate-800 hover:text-primary dark:text-slate-200"
+                >
+                    <span>Deals & Stock</span>
+                    {expandedSections.availability ? <FaChevronUp size={12} /> : <FaChevronDown size={12} />}
+                </button>
+                {expandedSections.availability && (
+                    <div className="space-y-2.5">
+                        <label className="flex cursor-pointer items-center gap-2.5">
+                            <input
+                                type="checkbox"
+                                checked={inStockOnly}
+                                onChange={(e) => setInStockOnly(e.target.checked)}
+                                className="h-4 w-4 rounded accent-primary"
+                            />
+                            <span className="text-sm text-slate-600 dark:text-slate-300">In Stock Only</span>
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-2.5">
+                            <input
+                                type="checkbox"
+                                checked={onSaleOnly}
+                                onChange={(e) => setOnSaleOnly(e.target.checked)}
+                                className="h-4 w-4 rounded accent-primary"
+                            />
+                            <span className="text-sm text-slate-600 dark:text-slate-300">On Sale / Discounted</span>
+                        </label>
+                    </div>
+                )}
+            </div>
 
             {/* Price Range */}
-            <div className="mb-6 border-b pb-4">
+            <div className="mb-5 border-b border-slate-100 pb-4 dark:border-slate-800">
                 <button
+                    type="button"
                     onClick={() => toggleSection('price')}
-                    className="w-full flex justify-between items-center font-semibold mb-3 hover:text-primary transition"
+                    className="mb-3 flex w-full items-center justify-between text-sm font-bold text-slate-800 hover:text-primary dark:text-slate-200"
                 >
-                    <span>Price</span>
-                    {expandedSections.price ? <FaChevronUp /> : <FaChevronDown />}
+                    <span>Price Range</span>
+                    {expandedSections.price ? <FaChevronUp size={12} /> : <FaChevronDown size={12} />}
                 </button>
                 {expandedSections.price && (
-                    <div className="space-y-4">
-                        <div className="grid grid-cols-2 gap-3">
-                            <label className="block text-sm text-gray-700">
-                                Min
+                    <div className="space-y-3">
+                        <div className="grid grid-cols-2 gap-2.5">
+                            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                Min (₦)
                                 <input
                                     type="number"
                                     min={0}
                                     value={priceRange[0]}
                                     onChange={(e) => setPriceRange([Math.max(0, Number(e.target.value)), priceRange[1]])}
-                                    className="mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-primary focus:ring-primary"
+                                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm text-slate-900 outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                 />
                             </label>
-                            <label className="block text-sm text-gray-700">
-                                Max
+                            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                Max (₦)
                                 <input
                                     type="number"
                                     min={0}
@@ -99,46 +149,48 @@ const ProductFilters: React.FC = () => {
                                         const nextMax = Math.max(priceRange[0], Number(e.target.value));
                                         setPriceRange([priceRange[0], nextMax]);
                                     }}
-                                    className="mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-primary focus:ring-primary"
+                                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm text-slate-900 outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                 />
                             </label>
                         </div>
-                        <p className="text-xs text-gray-500">
-                            Showing products priced between ₦{priceRange[0].toLocaleString()} and ₦{priceRange[1].toLocaleString()}.
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            ₦{priceRange[0].toLocaleString()} – ₦{priceRange[1].toLocaleString()}
                         </p>
                     </div>
                 )}
             </div>
 
             {/* Rating */}
-            <div className="mb-6">
+            <div>
                 <button
+                    type="button"
                     onClick={() => toggleSection('rating')}
-                    className="w-full flex justify-between items-center font-semibold mb-3 hover:text-primary transition"
+                    className="mb-3 flex w-full items-center justify-between text-sm font-bold text-slate-800 hover:text-primary dark:text-slate-200"
                 >
-                    <span>Rating</span>
-                    {expandedSections.rating ? <FaChevronUp /> : <FaChevronDown />}
+                    <span>Minimum Rating</span>
+                    {expandedSections.rating ? <FaChevronUp size={12} /> : <FaChevronDown size={12} />}
                 </button>
                 {expandedSections.rating && (
                     <div className="space-y-2">
-                        {[5, 4, 3, 2, 1].map(r => (
-                            <label key={r} className="flex items-center gap-2 cursor-pointer group">
+                        {[4, 3, 2, 1].map(r => (
+                            <label key={r} className="group flex cursor-pointer items-center gap-2">
                                 <input
                                     type="radio"
                                     name="rating"
                                     checked={rating === r}
                                     onChange={() => setRating(r)}
-                                    className="w-4 h-4 accent-primary"
+                                    className="h-4 w-4 accent-primary"
                                 />
-                                <span className="text-sm text-gray-700 group-hover:text-primary transition">
-                                    {'⭐'.repeat(r)} ({r} Stars)
+                                <span className="text-sm text-slate-600 transition group-hover:text-primary dark:text-slate-300">
+                                    {'★'.repeat(r)}{'☆'.repeat(5 - r)} & up
                                 </span>
                             </label>
                         ))}
                         {rating > 0 && (
                             <button
+                                type="button"
                                 onClick={() => setRating(0)}
-                                className="text-sm text-primary hover:underline"
+                                className="text-xs font-semibold text-primary hover:underline"
                             >
                                 Clear Rating
                             </button>

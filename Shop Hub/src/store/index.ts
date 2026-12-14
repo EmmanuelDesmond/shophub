@@ -1,10 +1,8 @@
 import { create } from 'zustand';
-import { Product, CartItem, User, Order } from '@/types/index';
+import { Product, CartItem, User, Category } from '@/types/index';
 import { resolveImageUrl } from '@/utils/helpers';
-import { mockProducts } from '@/mock/data';
-
-// API base URL
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+import { API_BASE_URL } from '@/utils/constants';
+import { mockProducts, mockCategories } from '@/mock/data';
 
 export const normalizeUserRole = (role: string | undefined): 'CUSTOMER' | 'VENDOR' | 'ADMIN' => {
     const normalizedRole = String(role || 'CUSTOMER').toUpperCase();
@@ -13,11 +11,34 @@ export const normalizeUserRole = (role: string | undefined): 'CUSTOMER' | 'VENDO
     return 'CUSTOMER';
 };
 
+export const normalizeProduct = (product: any): Product => {
+    const firstImage = Array.isArray(product.images) && product.images.length > 0
+        ? product.images[0]
+        : product.image || '';
+    const reviewsArray = Array.isArray(product.reviews) ? product.reviews : undefined;
+    const reviewTotal = typeof product.reviewCount === 'number'
+        ? product.reviewCount
+        : (reviewsArray ? reviewsArray.length : Number(product.reviews || 0));
+
+    return {
+        ...product,
+        id: product.id || product._id,
+        images: Array.isArray(product.images)
+            ? product.images.map((img: string) => resolveImageUrl(img))
+            : (firstImage ? [resolveImageUrl(firstImage)] : []),
+        image: resolveImageUrl(firstImage),
+        reviews: reviewTotal,
+        reviewCount: reviewTotal,
+        reviewsList: reviewsArray,
+    };
+};
+
 // Helper function for API calls
-const apiCall = async (endpoint: string, options: RequestInit = {}) => {
+export const apiCall = async (endpoint: string, options: RequestInit = {}) => {
     const token = localStorage.getItem('shopHub_token');
+    const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
     const headers: HeadersInit = {
-        'Content-Type': 'application/json',
+        ...(!isFormData && { 'Content-Type': 'application/json' }),
         ...(token && { Authorization: `Bearer ${token}` }),
         ...options.headers,
     };
@@ -28,9 +49,9 @@ const apiCall = async (endpoint: string, options: RequestInit = {}) => {
             ...options,
             headers,
         });
-    } catch (error: any) {
+    } catch {
         throw new Error(
-            'Unable to reach the backend API. Make sure the backend server is running on http://localhost:5000 and try again.'
+            'Unable to reach the server right now. Please make sure the backend API is running and try again.'
         );
     }
 
@@ -61,14 +82,26 @@ interface CartStore {
     clearCart: () => void;
     getTotalPrice: () => number;
     getTotalItems: () => number;
-    loadCartFromStorage: (userId: string) => void;
-    saveCartToStorage: (userId: string) => void;
+    loadCartFromStorage: (userId?: string) => void;
+    saveCartToStorage: (userId?: string) => void;
+    mergeGuestCartIntoUser: (userId: string) => void;
     syncCartWithBackend: () => Promise<void>;
     clearError: () => void;
 }
 
+const GUEST_CART_KEY = 'shopHub_guest_cart';
+
+const loadInitialGuestCart = (): CartItem[] => {
+    try {
+        const stored = localStorage.getItem(GUEST_CART_KEY);
+        return stored ? JSON.parse(stored) : [];
+    } catch {
+        return [];
+    }
+};
+
 export const useCartStore = create<CartStore>((set, get) => ({
-    items: [],
+    items: loadInitialGuestCart(),
     loading: false,
     error: null,
 
@@ -77,59 +110,55 @@ export const useCartStore = create<CartStore>((set, get) => ({
             const existingItem = state.items.find(item => item.productId === product.id);
 
             if (existingItem) {
+                const nextQty = Math.min(product.stock || 999, existingItem.quantity + quantity);
                 const updatedItems = state.items.map(item =>
                     item.productId === product.id
-                        ? { ...item, quantity: item.quantity + quantity }
+                        ? { ...item, quantity: nextQty, price: product.price }
                         : item
                 );
                 return { items: updatedItems };
             }
 
-            const newItems = [...state.items, { productId: product.id, quantity, price: product.price }];
+            const newItems = [...state.items, { productId: product.id, quantity: Math.min(product.stock || 999, quantity), price: product.price }];
             return { items: newItems };
         });
 
-        // Auto-sync with backend if user is logged in
         const { currentUser } = useUserStore.getState();
-        if (currentUser) {
-            get().syncCartWithBackend();
-        }
+        get().saveCartToStorage(currentUser?.id);
     },
 
     removeItem: (productId: string) => {
-        set((state) => {
-            const newItems = state.items.filter(item => item.productId !== productId);
-            return { items: newItems };
-        });
+        set((state) => ({
+            items: state.items.filter(item => item.productId !== productId)
+        }));
 
-        // Auto-sync with backend if user is logged in
         const { currentUser } = useUserStore.getState();
-        if (currentUser) {
-            get().syncCartWithBackend();
-        }
+        get().saveCartToStorage(currentUser?.id);
     },
 
     updateQuantity: (productId: string, quantity: number) => {
         if (quantity <= 0) {
             get().removeItem(productId);
         } else {
-            set((state) => {
-                const newItems = state.items.map(item =>
+            set((state) => ({
+                items: state.items.map(item =>
                     item.productId === productId ? { ...item, quantity } : item
-                );
-                return { items: newItems };
-            });
+                )
+            }));
 
-            // Auto-sync with backend if user is logged in
             const { currentUser } = useUserStore.getState();
-            if (currentUser) {
-                get().syncCartWithBackend();
-            }
+            get().saveCartToStorage(currentUser?.id);
         }
     },
 
     clearCart: () => {
         set({ items: [] });
+        const { currentUser } = useUserStore.getState();
+        if (currentUser) {
+            localStorage.removeItem(`shopHub_cart_${currentUser.id}`);
+        } else {
+            localStorage.removeItem(GUEST_CART_KEY);
+        }
     },
 
     getTotalPrice: () => {
@@ -140,29 +169,52 @@ export const useCartStore = create<CartStore>((set, get) => ({
         return get().items.reduce((total, item) => total + item.quantity, 0);
     },
 
-    loadCartFromStorage: (userId: string) => {
-        const cartKey = `shopHub_cart_${userId}`;
-        const storedCart = localStorage.getItem(cartKey);
-        if (storedCart) {
-            set({ items: JSON.parse(storedCart) });
-        } else {
+    loadCartFromStorage: (userId?: string) => {
+        const cartKey = userId ? `shopHub_cart_${userId}` : GUEST_CART_KEY;
+        try {
+            const storedCart = localStorage.getItem(cartKey);
+            set({ items: storedCart ? JSON.parse(storedCart) : [] });
+        } catch {
             set({ items: [] });
         }
     },
 
-    saveCartToStorage: (userId: string) => {
+    saveCartToStorage: (userId?: string) => {
         const { items } = get();
-        const cartKey = `shopHub_cart_${userId}`;
+        const cartKey = userId ? `shopHub_cart_${userId}` : GUEST_CART_KEY;
         localStorage.setItem(cartKey, JSON.stringify(items));
     },
 
-    syncCartWithBackend: async () => {
-        // For now, just save to localStorage
-        // In a full implementation, you might want to save cart to backend
-        const { currentUser } = useUserStore.getState();
-        if (currentUser) {
-            get().saveCartToStorage(currentUser.id);
+    mergeGuestCartIntoUser: (userId: string) => {
+        try {
+            const guestRaw = localStorage.getItem(GUEST_CART_KEY);
+            const guestItems: CartItem[] = guestRaw ? JSON.parse(guestRaw) : [];
+            const userRaw = localStorage.getItem(`shopHub_cart_${userId}`);
+            const userItems: CartItem[] = userRaw ? JSON.parse(userRaw) : [];
+
+            const mergedMap = new Map<string, CartItem>();
+            userItems.forEach((item) => mergedMap.set(item.productId, { ...item }));
+            guestItems.forEach((item) => {
+                const existing = mergedMap.get(item.productId);
+                if (existing) {
+                    existing.quantity += item.quantity;
+                } else {
+                    mergedMap.set(item.productId, { ...item });
+                }
+            });
+
+            const merged = Array.from(mergedMap.values());
+            localStorage.setItem(`shopHub_cart_${userId}`, JSON.stringify(merged));
+            localStorage.removeItem(GUEST_CART_KEY);
+            set({ items: merged });
+        } catch {
+            get().loadCartFromStorage(userId);
         }
+    },
+
+    syncCartWithBackend: async () => {
+        const { currentUser } = useUserStore.getState();
+        get().saveCartToStorage(currentUser?.id);
     },
 
     clearError: () => set({ error: null }),
@@ -179,7 +231,8 @@ interface UserStore {
     registerVendor: (userData: { name: string; email: string; password: string; phone?: string }) => Promise<boolean>;
     logout: () => void;
     updateProfile: (updates: Partial<User>) => Promise<void>;
-    forgotPassword: (email: string) => Promise<void>;
+    changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+    forgotPassword: (email: string) => Promise<{ resetToken?: string }>;
     resetPassword: (token: string, newPassword: string) => Promise<void>;
     loadUserFromStorage: () => Promise<void>;
     clearError: () => void;
@@ -209,13 +262,11 @@ export const useUserStore = create<UserStore>((set, get) => ({
             set({
                 currentUser: normalizedUser,
                 isAuthenticated: true,
+                authInitialized: true,
                 loading: false
             });
 
-            // Load user's cart
-            useCartStore.getState().loadCartFromStorage(normalizedUser.id);
-
-            // Load user's wishlist
+            useCartStore.getState().mergeGuestCartIntoUser(normalizedUser.id);
             useWishlistStore.getState().loadWishlistFromUser(normalizedUser);
 
             return true;
@@ -242,9 +293,11 @@ export const useUserStore = create<UserStore>((set, get) => ({
             set({
                 currentUser: normalizedUser,
                 isAuthenticated: true,
+                authInitialized: true,
                 loading: false
             });
 
+            useCartStore.getState().mergeGuestCartIntoUser(normalizedUser.id);
             return true;
         } catch (error: any) {
             const message = error?.message || 'Registration failed. Please try again.';
@@ -264,7 +317,7 @@ export const useUserStore = create<UserStore>((set, get) => ({
             const normalizedUser = { ...user, role: normalizeUserRole(user.role) };
             localStorage.setItem('shopHub_token', token);
             localStorage.setItem('shopHub_currentUser', JSON.stringify(normalizedUser));
-            set({ currentUser: normalizedUser, isAuthenticated: true, loading: false });
+            set({ currentUser: normalizedUser, isAuthenticated: true, authInitialized: true, loading: false });
             return true;
         } catch (error: any) {
             set({ error: error?.message || 'Vendor registration failed.', loading: false });
@@ -273,7 +326,6 @@ export const useUserStore = create<UserStore>((set, get) => ({
     },
 
     logout: () => {
-        // Save current cart before logout
         const { currentUser } = get();
         if (currentUser) {
             useCartStore.getState().saveCartToStorage(currentUser.id);
@@ -288,10 +340,7 @@ export const useUserStore = create<UserStore>((set, get) => ({
             error: null
         });
 
-        // Clear cart
-        useCartStore.getState().clearCart();
-
-        // Clear wishlist
+        useCartStore.setState({ items: [] });
         useWishlistStore.getState().clearWishlist();
     },
 
@@ -303,7 +352,7 @@ export const useUserStore = create<UserStore>((set, get) => ({
                 body: JSON.stringify(updates),
             });
 
-            const updatedUser = response.data;
+            const updatedUser = { ...response.data, role: normalizeUserRole(response.data.role) };
             localStorage.setItem('shopHub_currentUser', JSON.stringify(updatedUser));
 
             set({
@@ -316,14 +365,29 @@ export const useUserStore = create<UserStore>((set, get) => ({
         }
     },
 
+    changePassword: async (currentPassword: string, newPassword: string) => {
+        set({ loading: true, error: null });
+        try {
+            await apiCall('/auth/change-password', {
+                method: 'PUT',
+                body: JSON.stringify({ currentPassword, newPassword }),
+            });
+            set({ loading: false });
+        } catch (error: any) {
+            set({ error: error.message, loading: false });
+            throw error;
+        }
+    },
+
     forgotPassword: async (email: string) => {
         set({ loading: true, error: null });
         try {
-            await apiCall('/auth/forgot-password', {
+            const res = await apiCall('/auth/forgot-password', {
                 method: 'POST',
                 body: JSON.stringify({ email }),
             });
             set({ loading: false });
+            return { resetToken: res.resetToken };
         } catch (error: any) {
             set({ error: error.message, loading: false });
             throw error;
@@ -350,9 +414,9 @@ export const useUserStore = create<UserStore>((set, get) => ({
 
         if (token && storedUser) {
             try {
-                // Verify token is still valid by calling /auth/me
                 const response = await apiCall('/auth/me');
                 const user = { ...response.data, role: normalizeUserRole(response.data.role) };
+                localStorage.setItem('shopHub_currentUser', JSON.stringify(user));
 
                 set({
                     currentUser: user,
@@ -360,13 +424,9 @@ export const useUserStore = create<UserStore>((set, get) => ({
                     authInitialized: true
                 });
 
-                // Load user's cart
                 useCartStore.getState().loadCartFromStorage(user.id);
-
-                // Load user's wishlist
                 useWishlistStore.getState().loadWishlistFromUser(user);
-            } catch (error) {
-                // Token is invalid, clear storage
+            } catch {
                 localStorage.removeItem('shopHub_token');
                 localStorage.removeItem('shopHub_currentUser');
                 set({
@@ -386,6 +446,7 @@ export const useUserStore = create<UserStore>((set, get) => ({
 interface ProductStore {
     products: Product[];
     filteredProducts: Product[];
+    categories: Category[];
     searchTerm: string;
     loading: boolean;
     error: string | null;
@@ -400,6 +461,7 @@ interface ProductStore {
     setSearchTerm: (term: string) => void;
     searchProducts: (term: string) => Promise<void>;
     fetchProducts: (filters?: any) => Promise<void>;
+    fetchCategories: () => Promise<void>;
     fetchProductById: (id: string) => Promise<Product | null>;
     clearError: () => void;
 }
@@ -407,6 +469,7 @@ interface ProductStore {
 export const useProductStore = create<ProductStore>((set, get) => ({
     products: mockProducts,
     filteredProducts: mockProducts,
+    categories: mockCategories,
     searchTerm: '',
     loading: false,
     error: null,
@@ -430,7 +493,7 @@ export const useProductStore = create<ProductStore>((set, get) => ({
                 product.category,
                 product.seller,
                 ...(product.tags || []),
-            ].some((value) => value.toLowerCase().includes(normalizedTerm)))
+            ].some((value) => (value || '').toLowerCase().includes(normalizedTerm)))
             : products;
 
         set({ searchTerm: term, filteredProducts, loading: false, error: null });
@@ -445,26 +508,13 @@ export const useProductStore = create<ProductStore>((set, get) => ({
         set({ loading: true, error: null });
         try {
             const response = await apiCall(`/products/search?q=${encodeURIComponent(term)}`);
-            const normalizedProducts = response.data.map((product: any) => {
-                const firstImage = Array.isArray(product.images) && product.images.length > 0
-                    ? product.images[0]
-                    : product.image || '';
-                return {
-                    ...product,
-                    id: product.id || product._id,
-                    images: Array.isArray(product.images)
-                        ? product.images.map((img: string) => resolveImageUrl(img))
-                        : [],
-                    image: resolveImageUrl(firstImage)
-                };
-            });
+            const normalizedProducts = (response.data || []).map(normalizeProduct);
             set({
                 filteredProducts: normalizedProducts,
                 loading: false
             });
-        } catch (error: any) {
-            // Fallback to searching through loaded backend products only
-            const currentProducts = get().products.length > 0 ? get().products : [];
+        } catch {
+            const currentProducts = get().products.length > 0 ? get().products : mockProducts;
             const searchResults = currentProducts.filter((product: Product) =>
                 product.name.toLowerCase().includes(term.toLowerCase()) ||
                 product.description.toLowerCase().includes(term.toLowerCase()) ||
@@ -478,31 +528,35 @@ export const useProductStore = create<ProductStore>((set, get) => ({
         }
     },
 
+    fetchCategories: async () => {
+        try {
+            const response = await apiCall('/categories');
+            if (Array.isArray(response.data) && response.data.length > 0) {
+                const normalized: Category[] = response.data.map((cat: any) => ({
+                    ...cat,
+                    id: cat.id || cat._id,
+                    image: resolveImageUrl(cat.image || '') || mockCategories.find(m => m.name.toLowerCase() === String(cat.name).toLowerCase())?.image
+                }));
+                set({ categories: normalized });
+            }
+        } catch {
+            // Keep mockCategories fallback
+        }
+    },
+
     fetchProducts: async (filters = {}) => {
         set({ loading: true, error: null });
         try {
-            const queryParams = new URLSearchParams();
+            const queryParams = new URLSearchParams({ limit: '100' });
 
             Object.entries(filters).forEach(([key, value]) => {
                 if (value !== undefined && value !== null && value !== '') {
-                    queryParams.append(key, value.toString());
+                    queryParams.set(key, value.toString());
                 }
             });
 
             const response = await apiCall(`/products?${queryParams.toString()}`);
-            const normalizedProducts = response.data.map((product: any) => {
-                const firstImage = Array.isArray(product.images) && product.images.length > 0
-                    ? product.images[0]
-                    : product.image || '';
-                return {
-                    ...product,
-                    id: product.id || product._id,
-                    images: Array.isArray(product.images)
-                        ? product.images.map((img: string) => resolveImageUrl(img))
-                        : [],
-                    image: resolveImageUrl(firstImage)
-                };
-            });
+            const normalizedProducts = (response.data || []).map(normalizeProduct);
             const availableProducts = normalizedProducts.length > 0 ? normalizedProducts : mockProducts;
             const activeSearch = get().searchTerm.trim().toLowerCase();
             const visibleProducts = activeSearch
@@ -512,15 +566,16 @@ export const useProductStore = create<ProductStore>((set, get) => ({
                     product.category,
                     product.seller,
                     ...(product.tags || []),
-                ].some((value) => value.toLowerCase().includes(activeSearch)))
+                ].some((value) => (value || '').toLowerCase().includes(activeSearch)))
                 : availableProducts;
+
             set({
                 products: availableProducts,
                 filteredProducts: visibleProducts,
                 pagination: response.pagination,
                 loading: false
             });
-        } catch (error: any) {
+        } catch {
             const activeSearch = get().searchTerm.trim().toLowerCase();
             const visibleProducts = activeSearch
                 ? mockProducts.filter((product) => [
@@ -529,7 +584,7 @@ export const useProductStore = create<ProductStore>((set, get) => ({
                     product.category,
                     product.seller,
                     ...(product.tags || []),
-                ].some((value) => value.toLowerCase().includes(activeSearch)))
+                ].some((value) => (value || '').toLowerCase().includes(activeSearch)))
                 : mockProducts;
             set({
                 products: mockProducts,
@@ -545,18 +600,7 @@ export const useProductStore = create<ProductStore>((set, get) => ({
         set({ loading: true, error: null });
         try {
             const response = await apiCall(`/products/${id}`);
-            const product = response.data;
-            const firstImage = Array.isArray(product.images) && product.images.length > 0
-                ? product.images[0]
-                : product.image || '';
-            const normalizedProduct = {
-                ...product,
-                id: product.id || product._id,
-                images: Array.isArray(product.images)
-                    ? product.images.map((img: string) => resolveImageUrl(img))
-                    : [],
-                image: resolveImageUrl(firstImage)
-            };
+            const normalizedProduct = normalizeProduct(response.data);
             set({ loading: false });
             return normalizedProduct;
         } catch (error: any) {
@@ -607,20 +651,19 @@ export const useWishlistStore = create<WishlistStore>((set, get) => ({
                 return { loading: false };
             });
 
-            // Update user state if user is logged in
             const { currentUser } = useUserStore.getState();
             if (currentUser) {
-                // Reload user data to get updated wishlist
                 try {
                     const response = await apiCall('/auth/me');
-                    const updatedUser = response.data;
+                    const updatedUser = { ...response.data, role: normalizeUserRole(response.data.role) };
                     useUserStore.setState({ currentUser: updatedUser });
-                } catch (error) {
-                    console.error('Failed to reload user data:', error);
+                } catch {
+                    // ignore
                 }
             }
         } catch (error: any) {
             set({ error: error.message, loading: false });
+            throw error;
         }
     },
 
@@ -635,20 +678,19 @@ export const useWishlistStore = create<WishlistStore>((set, get) => ({
                 loading: false
             }));
 
-            // Update user state if user is logged in
             const { currentUser } = useUserStore.getState();
             if (currentUser) {
-                // Reload user data to get updated wishlist
                 try {
                     const response = await apiCall('/auth/me');
-                    const updatedUser = response.data;
+                    const updatedUser = { ...response.data, role: normalizeUserRole(response.data.role) };
                     useUserStore.setState({ currentUser: updatedUser });
-                } catch (error) {
-                    console.error('Failed to reload user data:', error);
+                } catch {
+                    // ignore
                 }
             }
         } catch (error: any) {
             set({ error: error.message, loading: false });
+            throw error;
         }
     },
 
@@ -659,17 +701,14 @@ export const useWishlistStore = create<WishlistStore>((set, get) => ({
     getWishlistProducts: (): Product[] => {
         const { currentUser } = useUserStore.getState();
         const allProducts = useProductStore.getState().products;
+        const { items } = get();
         if (currentUser && currentUser.wishlist) {
-            // If wishlist is populated with Product objects
             if (currentUser.wishlist.length > 0 && typeof currentUser.wishlist[0] === 'object') {
-                return currentUser.wishlist as Product[];
+                return (currentUser.wishlist as any[]).map(normalizeProduct);
             }
-            // If wishlist is just IDs, filter from loaded backend products
             const ids = currentUser.wishlist as string[];
             return allProducts.filter((p: Product) => ids.includes(p.id));
         }
-        // Fallback to loaded backend products only
-        const { items } = get();
         return allProducts.filter((p: Product) => items.includes(p.id));
     },
 
@@ -694,10 +733,14 @@ interface FilterStore {
     selectedCategories: string[];
     sortBy: string;
     rating: number;
+    inStockOnly: boolean;
+    onSaleOnly: boolean;
     setPriceRange: (range: [number, number]) => void;
     setSelectedCategories: (categories: string[]) => void;
     setSortBy: (sortBy: string) => void;
     setRating: (rating: number) => void;
+    setInStockOnly: (inStockOnly: boolean) => void;
+    setOnSaleOnly: (onSaleOnly: boolean) => void;
     resetFilters: () => void;
 }
 
@@ -706,30 +749,22 @@ export const useFilterStore = create<FilterStore>((set) => ({
     selectedCategories: [],
     sortBy: 'popular',
     rating: 0,
+    inStockOnly: false,
+    onSaleOnly: false,
 
-    setPriceRange: (range: [number, number]) => {
-        set({ priceRange: range });
-    },
+    setPriceRange: (range: [number, number]) => set({ priceRange: range }),
+    setSelectedCategories: (categories: string[]) => set({ selectedCategories: categories }),
+    setSortBy: (sortBy: string) => set({ sortBy }),
+    setRating: (rating: number) => set({ rating }),
+    setInStockOnly: (inStockOnly: boolean) => set({ inStockOnly }),
+    setOnSaleOnly: (onSaleOnly: boolean) => set({ onSaleOnly }),
 
-    setSelectedCategories: (categories: string[]) => {
-        set({ selectedCategories: categories });
-    },
-
-    setSortBy: (sortBy: string) => {
-        set({ sortBy });
-    },
-
-    setRating: (rating: number) => {
-        set({ rating });
-    },
-
-    resetFilters: () => {
-        set({
-            priceRange: [0, 10000000],
-            selectedCategories: [],
-            sortBy: 'popular',
-            rating: 0,
-        });
-    },
-
+    resetFilters: () => set({
+        priceRange: [0, 10000000],
+        selectedCategories: [],
+        sortBy: 'popular',
+        rating: 0,
+        inStockOnly: false,
+        onSaleOnly: false,
+    }),
 }));
