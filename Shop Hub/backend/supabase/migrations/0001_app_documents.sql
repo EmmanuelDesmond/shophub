@@ -50,7 +50,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS app_documents_coupon_code_idx
     ON public.app_documents (upper(data->>'code'))
     WHERE collection = 'coupons';
 CREATE UNIQUE INDEX IF NOT EXISTS app_documents_store_settings_key_idx
-    ON public.app_documents (data->>'key')
+    ON public.app_documents ((data->>'key'))
     WHERE collection = 'store_settings';
 
 ALTER TABLE public.app_documents ENABLE ROW LEVEL SECURITY;
