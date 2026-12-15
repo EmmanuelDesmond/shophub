@@ -6,7 +6,7 @@ module.exports = createModel({
         key: 'default',
         storeName: 'Baya',
         tagline: 'Shop Smart. Live Better.',
-        supportEmail: 'support@baya.store',
+        supportEmail: 'bayastores1@gmail.com',
         supportPhone: '+234 912-093-5154',
         address: 'Abia State, Nigeria',
         currency: 'NGN',

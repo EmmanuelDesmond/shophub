@@ -1,5 +1,5 @@
 import React from 'react';
-import { FaFacebook, FaTwitter, FaInstagram, FaLinkedin, FaCreditCard, FaTruck, FaLock, FaPhone, FaEnvelope, FaMapMarkerAlt, FaCcVisa, FaCcMastercard, FaShieldAlt } from 'react-icons/fa';
+import { FaFacebook, FaTwitter, FaInstagram, FaCreditCard, FaTruck, FaLock, FaPhone, FaEnvelope, FaMapMarkerAlt, FaCcVisa, FaCcMastercard, FaShieldAlt } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import { useSettings } from '@/contexts/SettingsContext';
 import { formatPrice } from '@/utils/helpers';
@@ -83,9 +83,6 @@ const Footer: React.FC = () => {
                                 </a>
                                 <a href="https://www.instagram.com/shophub620?igsh=MXQ2N3MydR1Y21ubQ==" target="_blank" rel="noreferrer" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-lime-accent transition hover:bg-primary hover:text-white" aria-label="Instagram">
                                     <FaInstagram size={16} />
-                                </a>
-                                <a href="#top" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-lime-accent transition hover:bg-primary hover:text-white" aria-label="LinkedIn">
-                                    <FaLinkedin size={16} />
                                 </a>
                             </div>
                         </div>

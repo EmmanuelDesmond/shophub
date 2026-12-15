@@ -56,4 +56,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS app_documents_store_settings_key_idx
     ON public.app_documents ((data->>'key'))
     WHERE collection = 'store_settings';
 
+UPDATE public.app_documents
+SET data = jsonb_set(data, '{supportEmail}', to_jsonb('bayastores1@gmail.com'::text), true),
+    updated_at = now()
+WHERE collection = 'store_settings'
+    AND data->>'supportEmail' = 'support@baya.store';
+
 ALTER TABLE public.app_documents ENABLE ROW LEVEL SECURITY;
