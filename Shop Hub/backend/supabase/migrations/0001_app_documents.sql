@@ -46,6 +46,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS app_documents_user_email_idx
 CREATE UNIQUE INDEX IF NOT EXISTS app_documents_user_username_idx
     ON public.app_documents (lower(data->>'username'))
     WHERE collection = 'users' AND data->>'username' IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS app_documents_user_google_id_idx
+    ON public.app_documents ((data->>'googleId'))
+    WHERE collection = 'users' AND data->>'googleId' IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS app_documents_coupon_code_idx
     ON public.app_documents (upper(data->>'code'))
     WHERE collection = 'coupons';

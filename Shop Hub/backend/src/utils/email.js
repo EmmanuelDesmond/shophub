@@ -22,6 +22,16 @@ const createTransporter = () => {
     });
 };
 
+const requireTransporter = () => {
+    const transporter = createTransporter();
+    if (!transporter) {
+        throw new Error('Email transport is not configured. Set EMAIL_USER and EMAIL_PASS.');
+    }
+    return transporter;
+};
+
+const isEmailConfigured = () => Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
+
 const buildOrderItemsHtml = (items) => {
     return items.map(item => `
         <tr>
@@ -34,11 +44,7 @@ const buildOrderItemsHtml = (items) => {
 };
 
 const sendOrderConfirmationEmail = async ({ to, name, order }) => {
-    const transporter = createTransporter();
-    if (!transporter) {
-        console.warn('Email transporter is not configured. Skipping order confirmation email.');
-        return;
-    }
+    const transporter = requireTransporter();
 
     const itemsHtml = buildOrderItemsHtml(order.items);
     const totalAmount = new Intl.NumberFormat('en-NG', {
@@ -84,10 +90,8 @@ const sendOrderConfirmationEmail = async ({ to, name, order }) => {
 };
 
 const sendVendorOrderNotification = async ({ order, vendor, items }) => {
-    const transporter = createTransporter();
-    if (!transporter || !vendor?.email) {
-        return;
-    }
+    if (!vendor?.email) return;
+    const transporter = requireTransporter();
 
     const itemsHtml = items.map(item => `
         <tr>
@@ -129,10 +133,8 @@ const sendVendorOrderNotification = async ({ order, vendor, items }) => {
 };
 
 const sendVendorLowStockNotification = async ({ vendor, products }) => {
-    const transporter = createTransporter();
-    if (!transporter || !vendor?.email || !products?.length) {
-        return;
-    }
+    if (!vendor?.email || !products?.length) return;
+    const transporter = requireTransporter();
 
     const productsHtml = products.map(item => `
         <tr>
@@ -169,11 +171,11 @@ const sendVendorLowStockNotification = async ({ vendor, products }) => {
 };
 
 const sendAdminOrderNotification = async ({ order, user }) => {
-    const transporter = createTransporter();
     const adminEmail = process.env.ADMIN_EMAIL;
-    if (!transporter || !adminEmail) {
-        return;
+    if (!adminEmail) {
+        throw new Error('Admin email notifications are not configured. Set ADMIN_EMAIL.');
     }
+    const transporter = requireTransporter();
 
     const html = `
         <p>A new order has been placed.</p>
@@ -193,9 +195,31 @@ const sendAdminOrderNotification = async ({ order, user }) => {
     await transporter.sendMail(mailOptions);
 };
 
+const sendPasswordResetEmail = async ({ to, name, resetUrl }) => {
+    const transporter = requireTransporter();
+    const safeName = String(name || 'Customer').replace(/[&<>"']/g, (character) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[character]);
+    const mailOptions = {
+        from: process.env.EMAIL_FROM || `Baya <${process.env.EMAIL_USER}>`,
+        to,
+        subject: 'Reset your Baya password',
+        text: `Hello ${name || 'Customer'}, reset your password using this link: ${resetUrl}. This link expires in 10 minutes.`,
+        html: `<p>Hello ${safeName},</p><p>We received a request to reset your Baya password.</p><p><a href="${resetUrl}">Reset your password</a></p><p>This link expires in 10 minutes. If you did not request this, you can ignore this email.</p>`
+    };
+
+    await transporter.sendMail(mailOptions);
+};
+
 module.exports = {
     sendOrderConfirmationEmail,
     sendVendorOrderNotification,
     sendVendorLowStockNotification,
-    sendAdminOrderNotification
+    sendAdminOrderNotification,
+    sendPasswordResetEmail,
+    isEmailConfigured
 };

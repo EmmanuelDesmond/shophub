@@ -32,7 +32,9 @@ module.exports = createModel({
     },
     methods: {
         comparePassword(candidatePassword) {
-            return bcrypt.compare(candidatePassword, this.passwordHash || this.password);
+            const passwordHash = this.passwordHash || this.password;
+            if (!passwordHash || typeof candidatePassword !== 'string') return false;
+            return bcrypt.compare(candidatePassword, passwordHash);
         }
     }
 });

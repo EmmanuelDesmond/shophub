@@ -4,17 +4,29 @@ import { FaArrowRight, FaCheck, FaEye, FaEyeSlash, FaLock, FaStore } from 'react
 import { useUserStore } from '@/store/index';
 import Button from '@/components/Button';
 import BrandLogo from '@/components/BrandLogo';
+import GoogleSignInButton from '@/components/GoogleSignInButton';
 
 const Login: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
-    const { login } = useUserStore();
+    const { login, googleLogin } = useUserStore();
     const [formData, setFormData] = useState({ email: '', password: '' });
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
 
     const fromPath = (location.state as any)?.from;
+
+    const navigateAfterLogin = () => {
+        if (fromPath && fromPath !== '/login') {
+            navigate(fromPath, { replace: true });
+            return;
+        }
+        const role = useUserStore.getState().currentUser?.role;
+        if (role === 'ADMIN') navigate('/admin/dashboard', { replace: true });
+        else if (role === 'VENDOR') navigate('/vendor/dashboard', { replace: true });
+        else navigate('/account', { replace: true });
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -24,19 +36,26 @@ const Login: React.FC = () => {
         try {
             const success = await login(formData.email, formData.password);
             if (success) {
-                if (fromPath && fromPath !== '/login') {
-                    navigate(fromPath, { replace: true });
-                    return;
-                }
-                const role = useUserStore.getState().currentUser?.role;
-                if (role === 'ADMIN') navigate('/admin/dashboard', { replace: true });
-                else if (role === 'VENDOR') navigate('/vendor/dashboard', { replace: true });
-                else navigate('/account', { replace: true });
+                navigateAfterLogin();
             } else {
                 setError(useUserStore.getState().error || 'Invalid email or password');
             }
         } catch {
             setError(useUserStore.getState().error || 'An error occurred. Please try again.');
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleGoogleCredential = async (credential: string) => {
+        setIsLoading(true);
+        setError('');
+        try {
+            if (await googleLogin(credential)) {
+                navigateAfterLogin();
+            } else {
+                setError(useUserStore.getState().error || 'Google sign-in failed. Please try again.');
+            }
         } finally {
             setIsLoading(false);
         }
@@ -135,6 +154,13 @@ const Login: React.FC = () => {
                                 {isLoading ? 'Signing in...' : <>Continue securely <FaArrowRight /></>}
                             </Button>
                         </form>
+
+                        <div className="mt-6 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                            <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+                            <span>or</span>
+                            <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+                        </div>
+                        <GoogleSignInButton onCredential={handleGoogleCredential} />
 
                         <div className="mt-8 border-t border-slate-100 pt-6 text-center dark:border-slate-800">
                             <p className="text-sm text-slate-500 dark:text-slate-400">

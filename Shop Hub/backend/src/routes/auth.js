@@ -4,6 +4,8 @@ const {
     register,
     registerVendor,
     login,
+    getGoogleConfig,
+    googleLogin,
     getMe,
     updateProfile,
     changePassword,
@@ -44,6 +46,8 @@ const loginValidation = [
 router.post('/register', registerValidation, register);
 router.post('/vendor/register', registerValidation, registerVendor);
 router.post('/login', loginValidation, login);
+router.get('/google/config', getGoogleConfig);
+router.post('/google', body('credential').isString().notEmpty(), googleLogin);
 router.post('/forgot-password', [
     body('email')
         .isEmail()

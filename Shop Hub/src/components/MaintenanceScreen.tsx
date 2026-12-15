@@ -1,6 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { FaEnvelope, FaLock, FaPhone, FaTools } from 'react-icons/fa';
+import { FaEnvelope, FaPhone, FaTools } from 'react-icons/fa';
 import { useSettings } from '@/contexts/SettingsContext';
 import BrandLogo from '@/components/BrandLogo';
 
@@ -33,15 +32,6 @@ const MaintenanceScreen: React.FC = () => {
                         <FaPhone className="text-lime-accent" />
                         <span>{storeConfig.supportPhone}</span>
                     </div>
-                </div>
-
-                <div className="mt-8">
-                    <Link
-                        to="/login"
-                        className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-2 text-xs font-semibold text-white/75 transition hover:border-lime-accent hover:text-lime-accent"
-                    >
-                        <FaLock size={11} /> Administrator Sign In
-                    </Link>
                 </div>
             </div>
         </main>

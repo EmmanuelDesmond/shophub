@@ -227,12 +227,13 @@ interface UserStore {
     loading: boolean;
     error: string | null;
     login: (email: string, password: string) => Promise<boolean>;
+    googleLogin: (credential: string) => Promise<boolean>;
     register: (userData: { name: string; email: string; password: string; phone?: string; role?: string }) => Promise<boolean>;
     registerVendor: (userData: { name: string; email: string; password: string; phone?: string }) => Promise<boolean>;
     logout: () => void;
     updateProfile: (updates: Partial<User>) => Promise<void>;
     changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
-    forgotPassword: (email: string) => Promise<{ resetToken?: string }>;
+    forgotPassword: (email: string) => Promise<void>;
     resetPassword: (token: string, newPassword: string) => Promise<void>;
     loadUserFromStorage: () => Promise<void>;
     clearError: () => void;
@@ -272,6 +273,34 @@ export const useUserStore = create<UserStore>((set, get) => ({
             return true;
         } catch (error: any) {
             set({ error: error.message, loading: false });
+            return false;
+        }
+    },
+
+    googleLogin: async (credential: string) => {
+        set({ loading: true, error: null });
+        try {
+            const response = await apiCall('/auth/google', {
+                method: 'POST',
+                body: JSON.stringify({ credential }),
+            });
+
+            const { user, token } = response.data;
+            const normalizedUser = { ...user, role: normalizeUserRole(user.role) };
+            localStorage.setItem('shopHub_token', token);
+            localStorage.setItem('shopHub_currentUser', JSON.stringify(normalizedUser));
+            set({
+                currentUser: normalizedUser,
+                isAuthenticated: true,
+                authInitialized: true,
+                loading: false
+            });
+
+            useCartStore.getState().mergeGuestCartIntoUser(normalizedUser.id);
+            useWishlistStore.getState().loadWishlistFromUser(normalizedUser);
+            return true;
+        } catch (error: any) {
+            set({ error: error?.message || 'Google sign-in failed. Please try again.', loading: false });
             return false;
         }
     },
@@ -382,12 +411,11 @@ export const useUserStore = create<UserStore>((set, get) => ({
     forgotPassword: async (email: string) => {
         set({ loading: true, error: null });
         try {
-            const res = await apiCall('/auth/forgot-password', {
+            await apiCall('/auth/forgot-password', {
                 method: 'POST',
                 body: JSON.stringify({ email }),
             });
             set({ loading: false });
-            return { resetToken: res.resetToken };
         } catch (error: any) {
             set({ error: error.message, loading: false });
             throw error;

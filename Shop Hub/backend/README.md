@@ -47,6 +47,8 @@ A comprehensive e-commerce backend built with Node.js, Express, and Supabase Pos
    JWT_SECRET=your-super-secret-jwt-key
    JWT_EXPIRE=7d
    FRONTEND_URL=http://localhost:5173
+   GOOGLE_CLIENT_ID=your-google-oauth-web-client-id
+   PAYSTACK_PUBLIC_KEY=your-paystack-public-key
    PAYSTACK_SECRET_KEY=your-paystack-secret-key
    EMAIL_USER=your-smtp-user@example.com
    EMAIL_PASS=your-smtp-password
@@ -56,6 +58,10 @@ A comprehensive e-commerce backend built with Node.js, Express, and Supabase Pos
    EMAIL_FROM="ShopHub <no-reply@example.com>"
    ADMIN_EMAIL=orders@example.com
    ```
+
+   Configure Google Identity Services with a Web application OAuth client. Add the development origin (`http://localhost:5173`) and your production site origin to its authorized JavaScript origins, then set the same `GOOGLE_CLIENT_ID` in the backend environment. The client secret is not used by this ID-token flow.
+
+   Email notifications require valid SMTP credentials in `EMAIL_USER` and `EMAIL_PASS`. `ADMIN_EMAIL` receives new-order alerts. Password-reset emails use `FRONTEND_URL`, or Render's `RENDER_EXTERNAL_URL` when the frontend and backend share one service.
 
 5. Apply the checked-in schema migration:
    ```bash
@@ -85,6 +91,7 @@ The server will start on `http://localhost:5000` and also applies the schema mig
 ### Authentication
 - `POST /api/auth/register` - Register new user
 - `POST /api/auth/login` - Login user
+- `GET /api/auth/google/config` and `POST /api/auth/google` - Configure and complete Google sign-in
 - `GET /api/auth/me` - Get current user
 - `PUT /api/auth/profile` - Update profile
 - `PUT /api/auth/change-password` - Change password

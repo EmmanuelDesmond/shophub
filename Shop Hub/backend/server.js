@@ -14,15 +14,16 @@ app.set('trust proxy', 1);
 
 // Security middleware
 app.use(helmet({
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
     crossOriginResourcePolicy: { policy: 'cross-origin' },
     contentSecurityPolicy: {
         directives: {
             defaultSrc: ["'self'"],
-            scriptSrc: ["'self'", "'unsafe-inline'", 'https://js.paystack.co'],
+            scriptSrc: ["'self'", "'unsafe-inline'", 'https://js.paystack.co', 'https://accounts.google.com'],
             styleSrc: ["'self'", 'https:', "'unsafe-inline'"],
             imgSrc: ["'self'", 'data:', 'blob:', 'https:', 'http://localhost:5000', 'https://res.cloudinary.com'],
-            connectSrc: ["'self'", 'http://localhost:5000', 'https://api.paystack.co', process.env.FRONTEND_URL, process.env.RENDER_EXTERNAL_URL].filter(Boolean),
-            frameSrc: ["'self'", 'https://checkout.paystack.com', 'https://js.paystack.co'],
+            connectSrc: ["'self'", 'http://localhost:5000', 'https://api.paystack.co', 'https://accounts.google.com', process.env.FRONTEND_URL, process.env.RENDER_EXTERNAL_URL].filter(Boolean),
+            frameSrc: ["'self'", 'https://checkout.paystack.com', 'https://js.paystack.co', 'https://accounts.google.com'],
             fontSrc: ["'self'", 'https:', 'data:'],
             objectSrc: ["'none'"],
             baseUri: ["'self'"],

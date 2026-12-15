@@ -7,7 +7,6 @@ import Button from '@/components/Button';
 const ForgotPassword: React.FC = () => {
     const [email, setEmail] = useState('');
     const [message, setMessage] = useState('');
-    const [devToken, setDevToken] = useState('');
     const [error, setError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const { forgotPassword } = useUserStore();
@@ -16,13 +15,11 @@ const ForgotPassword: React.FC = () => {
         e.preventDefault();
         setError('');
         setMessage('');
-        setDevToken('');
         setIsLoading(true);
 
         try {
-            const res = await forgotPassword(email);
-            setMessage('Password reset instructions have been prepared.');
-            if (res?.resetToken) setDevToken(res.resetToken);
+            await forgotPassword(email);
+            setMessage('If an account exists for that email, password reset instructions have been sent.');
         } catch (err: any) {
             setError(err.message || 'Failed to generate reset link');
         } finally {
@@ -65,11 +62,6 @@ const ForgotPassword: React.FC = () => {
                     {message && (
                         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
                             <p>{message}</p>
-                            {devToken && (
-                                <Link to={`/reset-password?token=${encodeURIComponent(devToken)}`} className="mt-2 inline-block font-bold text-primary underline">
-                                    Proceed to Reset Password →
-                                </Link>
-                            )}
                         </div>
                     )}
 

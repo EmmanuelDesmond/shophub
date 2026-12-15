@@ -4,6 +4,9 @@ const StoreSettings = require('../models/StoreSettings');
 const { generateToken } = require('../utils/jwt');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const { OAuth2Client } = require('google-auth-library');
+const { sendPasswordResetEmail, isEmailConfigured } = require('../utils/email');
+const googleOAuthClient = new OAuth2Client();
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const normalizeEmail = (email) => (typeof email === 'string' ? email.trim().toLowerCase() : '');
@@ -229,6 +232,106 @@ const login = async (req, res, next) => {
     }
 };
 
+const getGoogleConfig = (req, res) => {
+    res.json({
+        success: true,
+        data: {
+            clientId: process.env.GOOGLE_CLIENT_ID || ''
+        }
+    });
+};
+
+const googleLogin = async (req, res, next) => {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    if (!clientId) {
+        return res.status(503).json({
+            success: false,
+            message: 'Google sign-in is not configured.'
+        });
+    }
+
+    const { credential } = req.body;
+    if (typeof credential !== 'string' || !credential) {
+        return res.status(400).json({ success: false, message: 'Google credential is required.' });
+    }
+
+    let payload;
+    try {
+        const ticket = await googleOAuthClient.verifyIdToken({
+            idToken: credential,
+            audience: clientId
+        });
+        payload = ticket.getPayload();
+    } catch {
+        return res.status(401).json({ success: false, message: 'Google sign-in could not be verified.' });
+    }
+
+    if (!payload?.sub || !payload.email || (payload.email_verified !== true && payload.email_verified !== 'true')) {
+        return res.status(401).json({ success: false, message: 'A verified Google email is required.' });
+    }
+
+    try {
+        const email = normalizeEmail(payload.email);
+        let user = await User.findOne({ googleId: payload.sub }).select('+password +passwordHash');
+
+        if (user && normalizeEmail(user.email) !== email) {
+            return res.status(409).json({
+                success: false,
+                message: 'The email on this Google account has changed. Contact support to update your account.'
+            });
+        }
+
+        if (!user) {
+            user = await User.findOne(emailQuery(email)).select('+password +passwordHash');
+        }
+
+        if (user && user.googleId && user.googleId !== payload.sub) {
+            return res.status(409).json({
+                success: false,
+                message: 'This email is already linked to another Google account.'
+            });
+        }
+
+        if (user && (!user.isActive || ['SUSPENDED', 'DISABLED'].includes(String(user.status || '').toUpperCase()))) {
+            return res.status(403).json({ success: false, message: 'This account is suspended or deactivated.' });
+        }
+
+        if (!user) {
+            user = await User.create({
+                email,
+                googleId: payload.sub,
+                name: payload.name || email,
+                firstName: payload.given_name,
+                lastName: payload.family_name,
+                avatar: payload.picture,
+                emailVerified: true,
+                role: 'CUSTOMER',
+                status: 'ACTIVE',
+                isActive: true
+            });
+        }
+
+        user.googleId = payload.sub;
+        user.emailVerified = true;
+        if (!user.avatar && payload.picture) user.avatar = payload.picture;
+        user.lastLoginAt = new Date();
+        user.lastLogin = user.lastLoginAt;
+        await user.save();
+
+        const token = generateToken(user._id);
+        return res.json({
+            success: true,
+            message: 'Google sign-in successful.',
+            data: {
+                user: publicUser(user),
+                token
+            }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
 // @desc    Get current logged in user
 // @route   GET /api/auth/me
 // @access  Private
@@ -346,30 +449,31 @@ const forgotPassword = async (req, res, next) => {
     try {
         const { email } = req.body;
         const normalizedEmail = normalizeEmail(email);
-
-        const user = await User.findOne({ email: normalizedEmail });
-        if (!user) {
-            return res.status(404).json({
+        const resetBaseUrl = process.env.FRONTEND_URL || process.env.RENDER_EXTERNAL_URL;
+        if (!isEmailConfigured() || !resetBaseUrl) {
+            return res.status(503).json({
                 success: false,
-                message: 'User not found with this email'
+                message: 'Password reset email is not configured.'
             });
         }
 
-        // Generate reset token
-        const resetToken = generateToken(user._id);
-        const resetTokenExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+        const user = await User.findOne({ email: normalizedEmail });
+        if (user) {
+            const resetToken = generateToken(user._id);
+            const resetTokenExpiry = new Date(Date.now() + 10 * 60 * 1000);
+            user.resetPasswordToken = resetToken;
+            user.resetPasswordExpiry = resetTokenExpiry;
+            await user.save();
+            await sendPasswordResetEmail({
+                to: user.email,
+                name: user.name,
+                resetUrl: `${resetBaseUrl.replace(/\/+$/, '')}/reset-password?token=${encodeURIComponent(resetToken)}`
+            });
+        }
 
-        user.resetPasswordToken = resetToken;
-        user.resetPasswordExpiry = resetTokenExpiry;
-        await user.save();
-
-        // In a real app, send email with reset link
-        // For now, just return the token for testing
         res.json({
             success: true,
-            message: 'Password reset token generated',
-            resetToken: resetToken,
-            note: 'In production, this token would be sent via email'
+            message: 'If an account exists for that email, password reset instructions have been sent.'
         });
     } catch (error) {
         next(error);
@@ -394,7 +498,8 @@ const resetPassword = async (req, res, next) => {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         const user = await User.findById(decoded.userId);
 
-        if (!user || user.resetPasswordToken !== token || user.resetPasswordExpiry < new Date()) {
+        const resetExpiry = user?.resetPasswordExpiry ? new Date(user.resetPasswordExpiry).getTime() : NaN;
+        if (!user || user.resetPasswordToken !== token || !Number.isFinite(resetExpiry) || resetExpiry < Date.now()) {
             return res.status(400).json({
                 success: false,
                 message: 'Invalid or expired reset token'
@@ -422,6 +527,8 @@ module.exports = {
     register,
     registerVendor,
     login,
+    getGoogleConfig,
+    googleLogin,
     getMe,
     updateProfile,
     changePassword,

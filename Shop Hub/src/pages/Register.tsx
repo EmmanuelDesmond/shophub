@@ -3,10 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { FaArrowRight, FaCheckCircle, FaEye, FaEyeSlash, FaUserPlus } from 'react-icons/fa';
 import { useUserStore } from '@/store/index';
 import Button from '@/components/Button';
+import GoogleSignInButton from '@/components/GoogleSignInButton';
 
 const Register: React.FC = () => {
     const navigate = useNavigate();
-    const { register } = useUserStore();
+    const { register, googleLogin } = useUserStore();
     const [formData, setFormData] = useState({
         name: '',
         email: '',
@@ -47,6 +48,21 @@ const Register: React.FC = () => {
             }
         } catch {
             setError(useUserStore.getState().error || 'An error occurred. Please try again.');
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleGoogleCredential = async (credential: string) => {
+        setIsLoading(true);
+        setError('');
+        try {
+            if (await googleLogin(credential)) {
+                const role = useUserStore.getState().currentUser?.role;
+                navigate(role === 'ADMIN' ? '/admin/dashboard' : role === 'VENDOR' ? '/vendor/dashboard' : '/account', { replace: true });
+            } else {
+                setError(useUserStore.getState().error || 'Google sign-in failed. Please try again.');
+            }
         } finally {
             setIsLoading(false);
         }
@@ -168,6 +184,13 @@ const Register: React.FC = () => {
                         {isLoading ? 'Creating Account...' : <>Create Account <FaArrowRight /></>}
                     </Button>
                 </form>
+
+                <div className="mt-6 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+                    <span>or</span>
+                    <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+                </div>
+                <GoogleSignInButton onCredential={handleGoogleCredential} />
 
                 <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
                     Already have an account?{' '}
