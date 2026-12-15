@@ -14,11 +14,12 @@ const sizeMap = {
 
 const BrandLogo: React.FC<BrandLogoProps> = ({ size = 'md', forceDark = false, className = '' }) => {
     const imgClass = `${sizeMap[size]} object-contain select-none transition-transform duration-300`;
+    const darkImgClass = `${imgClass} mix-blend-screen brightness-200 saturate-150`;
 
     if (forceDark) {
         return (
-            <span className={`inline-flex items-center overflow-hidden rounded-xl bg-black px-2 py-1 ring-1 ring-white/15 ${className}`}>
-                <img src="/logo-dark.jpg" alt="Baya — Shop Smart. Live Better." className={imgClass} />
+            <span className={`inline-flex items-center ${className}`}>
+                <img src="/logo-dark.jpg" alt="Baya — Shop Smart. Live Better." className={darkImgClass} />
             </span>
         );
     }
@@ -30,11 +31,11 @@ const BrandLogo: React.FC<BrandLogoProps> = ({ size = 'md', forceDark = false, c
                 alt="Baya — Shop Smart. Live Better."
                 className={`${imgClass} rounded-lg dark:hidden`}
             />
-            <span className="hidden overflow-hidden rounded-xl bg-black px-1.5 py-0.5 ring-1 ring-white/10 dark:inline-flex">
+            <span className="hidden dark:inline-flex">
                 <img
                     src="/logo-dark.jpg"
                     alt="Baya — Shop Smart. Live Better."
-                    className={imgClass}
+                    className={darkImgClass}
                 />
             </span>
         </span>
