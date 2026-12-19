@@ -132,8 +132,18 @@ app.get('/api/health', async (req, res) => {
 // Serve built frontend in unified production deployments when dist/ exists
 const distPath = path.resolve(__dirname, '..', 'dist');
 if (fs.existsSync(distPath)) {
-    app.use(express.static(distPath));
-    app.get(/^(?!\/api|\/uploads).*/, (req, res) => {
+    app.use(express.static(distPath, {
+        setHeaders: (res, filePath) => {
+            if (path.basename(filePath) === 'index.html') {
+                res.setHeader('Cache-Control', 'no-store');
+            }
+        }
+    }));
+    app.get(/^\/assets(?:\/|$)/, (req, res) => {
+        res.sendStatus(404);
+    });
+    app.get(/^(?!\/(?:api|uploads|assets)(?:\/|$)).*/, (req, res) => {
+        res.setHeader('Cache-Control', 'no-store');
         res.sendFile(path.join(distPath, 'index.html'));
     });
 }
