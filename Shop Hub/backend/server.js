@@ -37,6 +37,8 @@ const allowedOrigins = [
     process.env.FRONTEND_URL,
     process.env.RENDER_EXTERNAL_URL,
     ...(process.env.CORS_ORIGINS ? process.env.CORS_ORIGINS.split(',').map((s) => s.trim()) : []),
+    'https://bayaco.com.ng',
+    'https://www.bayaco.com.ng',
     'http://localhost:5173',
     'http://localhost:5174',
     'http://localhost:5175',
