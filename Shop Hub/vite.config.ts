@@ -2,6 +2,8 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
+const buildId = Date.now().toString(36)
+
 export default defineConfig({
     plugins: [react()],
     resolve: {
@@ -22,6 +24,12 @@ export default defineConfig({
     build: {
         outDir: 'dist',
         sourcemap: false,
-        minify: 'terser'
+        minify: 'terser',
+        rollupOptions: {
+            output: {
+                entryFileNames: `assets/[name]-${buildId}-[hash].js`,
+                chunkFileNames: `assets/[name]-${buildId}-[hash].js`
+            }
+        }
     }
 })
